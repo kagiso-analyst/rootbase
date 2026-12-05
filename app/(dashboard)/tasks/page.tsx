@@ -28,7 +28,6 @@ import { createClient } from '@/lib/supabase/client'
 import { useFarm } from '@/lib/farm-context'
 import { Database } from '@/lib/database.types'
 import {
-  drainOfflineMutations,
   enqueueMutation,
   getOfflineCacheKey,
   getPendingInserts,
@@ -117,7 +116,8 @@ export default function TasksPage() {
   useEffect(() => {
     async function checkAuth() {
       try {
-        const { data: { user } } = await supabase.auth.getUser()
+        const { data: { session } } = await supabase.auth.getSession()
+        const user = session?.user ?? null
         setUser(user)
       } catch (err) {
         console.error('Auth check error:', err)
@@ -165,7 +165,7 @@ export default function TasksPage() {
       if (isOfflineError(err) && currentFarm && user) {
         const cacheKey = getOfflineCacheKey('tasks', user.id, currentFarm.id)
         const cachedTasks = readCachedRecords<Task>(cacheKey)
-          ?? readCachedRecords<Task[]>(`rootbase-tasks-${currentFarm.id}`)
+          ?? readCachedRecords<Task>(`rootbase-tasks-${currentFarm.id}`)
         const pendingTasks = getPendingInserts<Task>('tasks', user.id, currentFarm.id)
         if (cachedTasks || pendingTasks.length > 0) {
           setTasks(mergePendingRecords(cachedTasks ?? [], pendingTasks))
@@ -182,34 +182,11 @@ export default function TasksPage() {
     }
   }, [currentFarm, user, supabase])
 
-  const syncOfflineTasks = useCallback(async () => {
-    if (!navigator.onLine || !user || !currentFarm) return
-
-    const result = await drainOfflineMutations(async (mutation) => {
-      const taskInsert = mutation.payload as Database['public']['Tables']['tasks']['Insert']
-      const { error } = await supabase
-        .from('tasks')
-        .upsert(taskInsert, { onConflict: 'id', ignoreDuplicates: true })
-      if (error) throw error
-    }, (mutation) => mutation.table === 'tasks'
-      && mutation.operation === 'insert'
-      && mutation.payload.user_id === user.id
-      && mutation.payload.farm_id === currentFarm.id)
-
-    if (result.synced > 0) await fetchTasks()
-  }, [currentFarm, fetchTasks, supabase, user])
-
   useEffect(() => {
     if (authChecked && user) {
       fetchTasks()
-      void syncOfflineTasks()
     }
-  }, [authChecked, user, fetchTasks, syncOfflineTasks])
-
-  useEffect(() => {
-    window.addEventListener('online', syncOfflineTasks)
-    return () => window.removeEventListener('online', syncOfflineTasks)
-  }, [syncOfflineTasks])
+  }, [authChecked, user, fetchTasks])
 
   // ===== REFRESH HANDLER =====
   const handleRefresh = async () => {
@@ -257,11 +234,12 @@ export default function TasksPage() {
       if (error) throw new Error('Failed to save task: ' + error.message)
 
       if (data) {
-        setTasks((prev) => [data as Task, ...prev])
+        const nextTasks = [data as Task, ...tasks]
+        setTasks(nextTasks)
         try {
           writeCachedRecords(
             getOfflineCacheKey('tasks', user.id, currentFarm.id),
-            [data as Task, ...tasks],
+            nextTasks,
           )
         } catch (cacheError) {
           console.error('Failed to cache the new task for offline use:', cacheError)
@@ -289,22 +267,25 @@ export default function TasksPage() {
           farm_id: currentFarm.id,
         }
 
-        enqueueMutation({
-          table: 'tasks',
-          operation: 'insert',
-          payload: {
-            ...taskPayload,
-          },
-        })
-        setTasks((prev) => {
-          const nextTasks = [offlineTask, ...prev]
-          try {
-            writeCachedRecords(getOfflineCacheKey('tasks', user.id, currentFarm.id), nextTasks)
-          } catch (cacheError) {
-            console.error('Failed to cache the offline task:', cacheError)
-          }
-          return nextTasks
-        })
+        try {
+          enqueueMutation({
+            table: 'tasks',
+            operation: 'insert',
+            payload: { ...taskPayload },
+          })
+        } catch (queueError) {
+          console.error('Failed to save the task for offline sync:', queueError)
+          setError('Could not save this task offline. Check available device storage and try again.')
+          return
+        }
+
+        const nextTasks = [offlineTask, ...tasks]
+        setTasks(nextTasks)
+        try {
+          writeCachedRecords(getOfflineCacheKey('tasks', user.id, currentFarm.id), nextTasks)
+        } catch (cacheError) {
+          console.error('Failed to cache the offline task:', cacheError)
+        }
         setTitle('')
         setDescription('')
         setPriority('medium')
@@ -339,13 +320,17 @@ export default function TasksPage() {
 
       if (error) throw new Error('Failed to update task: ' + error.message)
 
-      setTasks(prev =>
-        prev.map(t =>
-          t.id === id
-            ? { ...t, status: newStatus }
-            : t
-        )
-      )
+      const nextTasks: Task[] = tasks.map((item): Task => (
+        item.id === id ? { ...item, status: newStatus } : item
+      ))
+      setTasks(nextTasks)
+      if (user && currentFarm) {
+        try {
+          writeCachedRecords(getOfflineCacheKey('tasks', user.id, currentFarm.id), nextTasks)
+        } catch (cacheError) {
+          console.error('Failed to update the cached task status:', cacheError)
+        }
+      }
       
     } catch (err) {
       console.error('Toggle error:', err)
@@ -368,7 +353,13 @@ export default function TasksPage() {
 
       if (error) throw new Error('Failed to delete task: ' + error.message)
 
-      setTasks(prev => prev.filter(t => t.id !== id))
+      const nextTasks = tasks.filter((task) => task.id !== id)
+      setTasks(nextTasks)
+      try {
+        writeCachedRecords(getOfflineCacheKey('tasks', user.id, currentFarm.id), nextTasks)
+      } catch (cacheError) {
+        console.error('Failed to update the cached task list:', cacheError)
+      }
       
     } catch (err) {
       console.error('Delete error:', err)

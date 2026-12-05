@@ -4,6 +4,12 @@
 
 import { createContext, useContext, useState, useEffect, ReactNode, useCallback } from 'react'
 import { createClient } from '@/lib/supabase/client'
+import {
+  getOfflineCacheKey,
+  isOfflineError,
+  readCachedRecords,
+  writeCachedRecords,
+} from '@/lib/offline-queue'
 
 type Farm = {
   id: string
@@ -41,15 +47,19 @@ export function FarmProvider({ children }: { children: ReactNode }) {
   const loadFarms = useCallback(async () => {
     setLoading(true)
     setError(null)
+    let userId: string | null = null
     
     try {
-      const { data: { user } } = await supabase.auth.getUser()
+      const { data: { session }, error: sessionError } = await supabase.auth.getSession()
+      if (sessionError) throw sessionError
+      const user = session?.user ?? null
       if (!user) {
         setFarms([])
         setCurrentFarm(null)
         setLoading(false)
         return
       }
+      userId = user.id
 
       const { data, error: fetchError } = await supabase
         .from('farms')
@@ -58,6 +68,11 @@ export function FarmProvider({ children }: { children: ReactNode }) {
         .order('created_at', { ascending: true })
 
       if (fetchError) throw new Error('Failed to load farms: ' + fetchError.message)
+      try {
+        writeCachedRecords(getOfflineCacheKey('farms', user.id, 'account'), data ?? [])
+      } catch (cacheError) {
+        console.error('Failed to cache farms for offline use:', cacheError)
+      }
 
       if (data && data.length > 0) {
         setFarms(data)
@@ -103,6 +118,26 @@ export function FarmProvider({ children }: { children: ReactNode }) {
         localStorage.removeItem('currentFarmId')
       }
     } catch (err) {
+      if (userId && isOfflineError(err)) {
+        const cachedFarms = readCachedRecords<Farm>(
+          getOfflineCacheKey('farms', userId, 'account'),
+        )
+        if (cachedFarms) {
+          const savedFarmId = localStorage.getItem('currentFarmId')
+          const farmToUse = cachedFarms.find((farm) => farm.id === savedFarmId)
+            ?? cachedFarms.find((farm) => farm.is_active)
+            ?? cachedFarms[0]
+            ?? null
+          const cachedFarmList = cachedFarms.map((farm) => ({
+            ...farm,
+            is_active: farm.id === farmToUse?.id,
+          }))
+          setFarms(cachedFarmList)
+          setCurrentFarm(farmToUse ? { ...farmToUse, is_active: true } : null)
+          setError(null)
+          return
+        }
+      }
       console.error('Error loading farms:', err)
       setError(err instanceof Error ? err.message : 'Failed to load farms')
     } finally {

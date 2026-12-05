@@ -10,6 +10,7 @@ export type OfflineMutation = {
 
 const STORAGE_KEY = 'rootbase-offline-mutations'
 const QUEUE_EVENT = 'rootbase-offline-queue-changed'
+const ENQUEUED_EVENT = 'rootbase-offline-mutation-enqueued'
 const CACHE_PREFIX = 'rootbase-offline-cache'
 
 export function getOfflineCacheKey(table: string, userId: string, farmIds: string | string[]) {
@@ -44,7 +45,11 @@ export function mergePendingRecords<T extends { id: string }>(
 }
 
 export function isOfflineError(error: unknown) {
-  return !navigator.onLine || error instanceof TypeError
+  if (!navigator.onLine) return true
+  if (!(error instanceof Error)) return false
+
+  return error instanceof TypeError
+    || /failed to fetch|fetch failed|network error|network request failed|load failed/i.test(error.message)
 }
 
 export function getPendingInserts<T extends Record<string, unknown>>(
@@ -60,6 +65,7 @@ export function getPendingInserts<T extends Record<string, unknown>>(
         && mutation.operation === 'insert'
         && payload.user_id === userId
         && typeof payload.farm_id === 'string'
+        && typeof payload.id === 'string'
         && allowedFarmIds.has(payload.farm_id)
     })
     .map((mutation) => mutation.payload as T)
@@ -90,6 +96,11 @@ export function subscribeToQueueChanges(listener: () => void) {
   return () => window.removeEventListener(QUEUE_EVENT, listener)
 }
 
+export function subscribeToNewMutations(listener: () => void) {
+  window.addEventListener(ENQUEUED_EVENT, listener)
+  return () => window.removeEventListener(ENQUEUED_EVENT, listener)
+}
+
 export function enqueueMutation(mutation: Omit<OfflineMutation, 'id' | 'createdAt'>) {
   const queuedMutation: OfflineMutation = {
     ...mutation,
@@ -97,14 +108,19 @@ export function enqueueMutation(mutation: Omit<OfflineMutation, 'id' | 'createdA
     createdAt: new Date().toISOString(),
   }
   writeQueue([...readQueue(), queuedMutation])
+  window.dispatchEvent(new CustomEvent(ENQUEUED_EVENT))
   return queuedMutation
 }
 
 export async function drainOfflineMutations(
   executor: (mutation: OfflineMutation) => Promise<void>,
   shouldProcess: (mutation: OfflineMutation) => boolean = () => true,
+  onError: (error: unknown, mutation: OfflineMutation) => void = (error, mutation) => {
+    console.error(`Offline ${mutation.table} sync failed:`, error)
+  },
 ) {
   const queue = readQueue()
+  const initialIds = new Set(queue.map((mutation) => mutation.id))
   const remaining: OfflineMutation[] = []
 
   for (const mutation of queue) {
@@ -115,11 +131,14 @@ export async function drainOfflineMutations(
 
     try {
       await executor(mutation)
-    } catch {
+    } catch (error) {
+      onError(error, mutation)
       remaining.push(mutation)
     }
   }
 
-  writeQueue(remaining)
-  return { synced: queue.length - remaining.length, remaining: remaining.length }
+  const newlyQueued = readQueue().filter((mutation) => !initialIds.has(mutation.id))
+  const nextQueue = [...remaining, ...newlyQueued]
+  writeQueue(nextQueue)
+  return { synced: queue.length - remaining.length, remaining: nextQueue.length }
 }

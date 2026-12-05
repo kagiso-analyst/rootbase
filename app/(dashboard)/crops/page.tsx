@@ -18,6 +18,16 @@ import Link from 'next/link'
 import { createClient } from '@/lib/supabase/client'
 import { useFarm } from '@/lib/farm-context'
 import { cn, getSeasonalGreeting } from '@/lib/utils'
+import { Database } from '@/lib/database.types'
+import {
+  enqueueMutation,
+  getOfflineCacheKey,
+  getPendingInserts,
+  isOfflineError,
+  mergePendingRecords,
+  readCachedRecords,
+  writeCachedRecords,
+} from '@/lib/offline-queue'
 // Add RefreshCw to the import
 import { Plus, Leaf, Calendar, MapPin, Sparkles, Image, RefreshCw } from 'lucide-react'
 
@@ -98,7 +108,8 @@ export default function CropsPage() {
   useEffect(() => {
     async function checkAuth() {
       try {
-        const { data: { user } } = await supabase.auth.getUser()
+        const { data: { session } } = await supabase.auth.getSession()
+        const user = session?.user ?? null
         setUser(user)
         if (user) {
           const seasonal = getSeasonalGreeting(
@@ -136,7 +147,8 @@ export default function CropsPage() {
         .order('created_at', { ascending: false })
       
       if (error) throw new Error('Failed to fetch crops: ' + error.message)
-      if (data) setCrops(data.map(item => ({
+      if (data) {
+        const mappedCrops = data.map(item => ({
         ...item,
         variety: item.variety ?? null,
         field_name: item.field_name ?? null,
@@ -146,9 +158,29 @@ export default function CropsPage() {
         area_planted_ha: item.area_planted_ha ?? 0,
         status: item.status as CropStatus,
         notes: item.notes ?? null,
-      })) as Crop[])
+        })) as Crop[]
+        const pendingCrops = getPendingInserts<Crop>('crops', user.id, currentFarm.id)
+        const nextCrops = mergePendingRecords(mappedCrops, pendingCrops)
+        setCrops(nextCrops)
+        try {
+          writeCachedRecords(getOfflineCacheKey('crops', user.id, currentFarm.id), nextCrops)
+        } catch (cacheError) {
+          console.error('Failed to cache crops for offline use:', cacheError)
+        }
+      }
       
     } catch (err) {
+      if (isOfflineError(err) && user && currentFarm) {
+        const cachedCrops = readCachedRecords<Crop>(
+          getOfflineCacheKey('crops', user.id, currentFarm.id),
+        )
+        const pendingCrops = getPendingInserts<Crop>('crops', user.id, currentFarm.id)
+        if (cachedCrops || pendingCrops.length > 0) {
+          setCrops(mergePendingRecords(cachedCrops ?? [], pendingCrops))
+          setError(null)
+          return
+        }
+      }
       console.error('Crops error:', err)
       setError(err instanceof Error ? err.message : 'Failed to load crops. Please refresh the page.')
     } finally {
@@ -173,29 +205,35 @@ export default function CropsPage() {
     setLoading(true)
     setError(null)
     
+    const createdAt = new Date().toISOString()
+    const cropPayload: Database['public']['Tables']['crops']['Insert'] = {
+      id: crypto.randomUUID(),
+      crop_name: cropName,
+      variety: variety || null,
+      field_name: fieldName || null,
+      season: season || null,
+      planting_date: plantingDate,
+      expected_harvest_date: expectedHarvestDate,
+      area_planted_ha: parseFloat(areaPlantedHa) || 0,
+      status,
+      notes: notes || null,
+      created_at: createdAt,
+      updated_at: createdAt,
+      user_id: user.id,
+      farm_id: currentFarm.id,
+    }
+
     try {
       const { data, error } = await supabase
         .from('crops')
-        .insert([{
-          crop_name: cropName,
-          variety: variety || null,
-          field_name: fieldName || null,
-          season: season || null,
-          planting_date: plantingDate,
-          expected_harvest_date: expectedHarvestDate,
-          area_planted_ha: parseFloat(areaPlantedHa) || 0,
-          status,
-          notes: notes || null,
-          user_id: user.id,
-          farm_id: currentFarm.id
-        }])
+        .insert([cropPayload])
         .select()
         .single()
 
       if (error) throw new Error('Failed to save crop: ' + error.message)
 
       if (data) {
-        setCrops((prev) => [{
+        const savedCrop = {
           ...data,
           variety: data.variety ?? null,
           field_name: data.field_name ?? null,
@@ -205,7 +243,17 @@ export default function CropsPage() {
           area_planted_ha: data.area_planted_ha ?? 0,
           status: data.status as CropStatus,
           notes: data.notes ?? null,
-        } as Crop, ...prev])
+        } as Crop
+        const nextCrops = [savedCrop, ...crops]
+        setCrops(nextCrops)
+        try {
+          writeCachedRecords(
+            getOfflineCacheKey('crops', user.id, currentFarm.id),
+            nextCrops,
+          )
+        } catch (cacheError) {
+          console.error('Failed to cache the new crop for offline use:', cacheError)
+        }
         // Reset form
         setCropName('')
         setVariety('')
@@ -220,6 +268,51 @@ export default function CropsPage() {
       }
       
     } catch (err) {
+      if (isOfflineError(err)) {
+        const offlineCrop = {
+          ...cropPayload,
+          created_at: createdAt,
+          variety: cropPayload.variety ?? null,
+          field_name: cropPayload.field_name ?? null,
+          season: cropPayload.season ?? null,
+          planting_date: cropPayload.planting_date ?? '',
+          expected_harvest_date: cropPayload.expected_harvest_date ?? '',
+          area_planted_ha: cropPayload.area_planted_ha ?? 0,
+          status: cropPayload.status as CropStatus,
+          notes: cropPayload.notes ?? null,
+        } as Crop
+        try {
+          enqueueMutation({
+            table: 'crops',
+            operation: 'insert',
+            payload: cropPayload,
+          })
+        } catch (queueError) {
+          console.error('Failed to save the crop for offline sync:', queueError)
+          setError('Could not save this crop offline. Check available device storage and try again.')
+          return
+        }
+
+        const nextCrops = [offlineCrop, ...crops]
+        setCrops(nextCrops)
+        try {
+          writeCachedRecords(getOfflineCacheKey('crops', user.id, currentFarm.id), nextCrops)
+        } catch (cacheError) {
+          console.error('Failed to cache the offline crop:', cacheError)
+        }
+        setCropName('')
+        setVariety('')
+        setFieldName('')
+        setSeason('')
+        setPlantingDate('')
+        setExpectedHarvestDate('')
+        setAreaPlantedHa('')
+        setStatus('active')
+        setNotes('')
+        setOpen(false)
+        setError(null)
+        return
+      }
       console.error('Crop save error:', err)
       setError(err instanceof Error ? err.message : 'Failed to save crop. Please try again.')
     } finally {
@@ -242,7 +335,13 @@ export default function CropsPage() {
 
       if (error) throw new Error('Failed to delete crop: ' + error.message)
       
-      setCrops(prev => prev.filter(c => c.id !== id))
+      const nextCrops = crops.filter((crop) => crop.id !== id)
+      setCrops(nextCrops)
+      try {
+        writeCachedRecords(getOfflineCacheKey('crops', user.id, currentFarm.id), nextCrops)
+      } catch (cacheError) {
+        console.error('Failed to update the cached crop list:', cacheError)
+      }
       
     } catch (err) {
       console.error('Delete error:', err)

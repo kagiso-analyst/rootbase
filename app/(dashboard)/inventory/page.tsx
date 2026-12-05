@@ -17,6 +17,16 @@ import {
 } from '@/components/ui/select'
 import { createClient } from '@/lib/supabase/client'
 import { useFarm } from '@/lib/farm-context'
+import { Database } from '@/lib/database.types'
+import {
+  enqueueMutation,
+  getOfflineCacheKey,
+  getPendingInserts,
+  isOfflineError,
+  mergePendingRecords,
+  readCachedRecords,
+  writeCachedRecords,
+} from '@/lib/offline-queue'
 import Link from 'next/link'
 
 type InventoryItem = {
@@ -74,7 +84,8 @@ export default function InventoryPage() {
   useEffect(() => {
     async function checkAuth() {
       try {
-        const { data: { user } } = await supabase.auth.getUser()
+        const { data: { session } } = await supabase.auth.getSession()
+        const user = session?.user ?? null
         setUser(user)
       } catch (err) {
         console.error('Auth check error:', err)
@@ -115,10 +126,39 @@ export default function InventoryPage() {
           storage_location: item.storage_location ?? null,
           expiry_date: item.expiry_date ?? null,
         })) as InventoryItem[]
-        setItems(mappedItems)
+        const pendingItems = getPendingInserts<InventoryItem>(
+          'inventory_items',
+          user.id,
+          currentFarm.id,
+        )
+        const nextItems = mergePendingRecords(mappedItems, pendingItems)
+        setItems(nextItems)
+        try {
+          writeCachedRecords(
+            getOfflineCacheKey('inventory_items', user.id, currentFarm.id),
+            nextItems,
+          )
+        } catch (cacheError) {
+          console.error('Failed to cache inventory for offline use:', cacheError)
+        }
       }
       
     } catch (err) {
+      if (isOfflineError(err) && user && currentFarm) {
+        const cachedItems = readCachedRecords<InventoryItem>(
+          getOfflineCacheKey('inventory_items', user.id, currentFarm.id),
+        )
+        const pendingItems = getPendingInserts<InventoryItem>(
+          'inventory_items',
+          user.id,
+          currentFarm.id,
+        )
+        if (cachedItems || pendingItems.length > 0) {
+          setItems(mergePendingRecords(cachedItems ?? [], pendingItems))
+          setError(null)
+          return
+        }
+      }
       console.error('Inventory fetch error:', err)
       setError(err instanceof Error ? err.message : 'Failed to load inventory. Please refresh the page.')
     } finally {
@@ -178,28 +218,40 @@ export default function InventoryPage() {
     setLoading(true)
     setError(null)
     
+    const itemPayload: Database['public']['Tables']['inventory_items']['Insert'] = {
+      id: crypto.randomUUID(),
+      name,
+      category,
+      unit,
+      current_quantity: parseFloat(currentQuantity) || 0,
+      reorder_level: parseFloat(reorderLevel) || 0,
+      unit_cost: parseFloat(unitCost) || 0,
+      storage_location: storageLocation || null,
+      expiry_date: expiryDate || null,
+      user_id: user.id,
+      farm_id: currentFarm.id,
+    }
+
     try {
       const { data, error } = await supabase
         .from('inventory_items')
-        .insert([{
-          name, 
-          category, 
-          unit,
-          current_quantity: parseFloat(currentQuantity) || 0,
-          reorder_level: parseFloat(reorderLevel) || 0,
-          unit_cost: parseFloat(unitCost) || 0,
-          storage_location: storageLocation || null,
-          expiry_date: expiryDate || null,
-          user_id: user.id,
-          farm_id: currentFarm.id
-        }])
+        .insert([itemPayload])
         .select()
         .single()
 
       if (error) throw new Error('Failed to save item: ' + error.message)
 
       if (data) {
-        setItems((prev) => [data, ...prev])
+        const nextItems = [data, ...items]
+        setItems(nextItems)
+        try {
+          writeCachedRecords(
+            getOfflineCacheKey('inventory_items', user.id, currentFarm.id),
+            nextItems,
+          )
+        } catch (cacheError) {
+          console.error('Failed to cache the new inventory item:', cacheError)
+        }
         setName('')
         setCategory('')
         setUnit('')
@@ -212,6 +264,53 @@ export default function InventoryPage() {
       }
       
     } catch (err) {
+      if (isOfflineError(err)) {
+        const offlineItem: InventoryItem = {
+          id: itemPayload.id ?? crypto.randomUUID(),
+          name: itemPayload.name,
+          category: itemPayload.category,
+          unit: itemPayload.unit,
+          current_quantity: itemPayload.current_quantity ?? 0,
+          reorder_level: itemPayload.reorder_level ?? 0,
+          unit_cost: itemPayload.unit_cost ?? 0,
+          storage_location: itemPayload.storage_location ?? null,
+          expiry_date: itemPayload.expiry_date ?? null,
+          user_id: itemPayload.user_id,
+          farm_id: itemPayload.farm_id,
+        }
+        try {
+          enqueueMutation({
+            table: 'inventory_items',
+            operation: 'insert',
+            payload: { ...itemPayload, id: offlineItem.id },
+          })
+        } catch (queueError) {
+          console.error('Failed to save the inventory item for offline sync:', queueError)
+          setError('Could not save this inventory item offline. Check available device storage and try again.')
+          return
+        }
+        const nextItems = [offlineItem, ...items]
+        setItems(nextItems)
+        try {
+          writeCachedRecords(
+            getOfflineCacheKey('inventory_items', user.id, currentFarm.id),
+            nextItems,
+          )
+        } catch (cacheError) {
+          console.error('Failed to cache the offline inventory item:', cacheError)
+        }
+        setName('')
+        setCategory('')
+        setUnit('')
+        setCurrentQuantity('')
+        setReorderLevel('')
+        setUnitCost('')
+        setStorageLocation('')
+        setExpiryDate('')
+        setOpen(false)
+        setError(null)
+        return
+      }
       console.error('Inventory save error:', err)
       setError(err instanceof Error ? err.message : 'Failed to save item. Please try again.')
     } finally {
@@ -234,7 +333,16 @@ export default function InventoryPage() {
 
       if (error) throw new Error('Failed to delete item: ' + error.message)
 
-      setItems(prev => prev.filter(i => i.id !== id))
+      const nextItems = items.filter((item) => item.id !== id)
+      setItems(nextItems)
+      try {
+        writeCachedRecords(
+          getOfflineCacheKey('inventory_items', user.id, currentFarm.id),
+          nextItems,
+        )
+      } catch (cacheError) {
+        console.error('Failed to update the cached inventory items:', cacheError)
+      }
       
     } catch (err) {
       console.error('Delete error:', err)

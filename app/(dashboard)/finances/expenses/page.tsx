@@ -25,6 +25,16 @@ import {
 import { createClient } from '@/lib/supabase/client'
 import { useFarm } from '@/lib/farm-context'
 import { cn, formatCurrency } from '@/lib/utils'
+import { Database } from '@/lib/database.types'
+import {
+  enqueueMutation,
+  getOfflineCacheKey,
+  getPendingInserts,
+  isOfflineError,
+  mergePendingRecords,
+  readCachedRecords,
+  writeCachedRecords,
+} from '@/lib/offline-queue'
 import Link from 'next/link'
 
 const CATEGORIES = [
@@ -70,7 +80,8 @@ export default function ExpensesPage() {
   useEffect(() => {
     async function checkAuth() {
       try {
-        const { data: { user } } = await supabase.auth.getUser()
+        const { data: { session } } = await supabase.auth.getSession()
+        const user = session?.user ?? null
         setUser(user)
       } catch (err) {
         console.error('Auth check error:', err)
@@ -94,11 +105,12 @@ export default function ExpensesPage() {
     setError(null)
     
     try {
+      const farmIds = showAllFarms ? farms.map((farm) => farm.id) : [currentFarm!.id]
       const { data, error } = await supabase
         .from('expenses')
         .select('*')
         .eq('user_id', user.id)
-        .in('farm_id', showAllFarms ? farms.map((farm) => farm.id) : [currentFarm!.id])
+        .in('farm_id', farmIds)
         .order('date', { ascending: false })
 
       if (error) throw new Error('Failed to fetch expenses: ' + error.message)
@@ -109,10 +121,34 @@ export default function ExpensesPage() {
           description: item.description ?? '',
           created_at: item.created_at ?? '',
         })) as Expense[]
-        setExpenses(mappedExpenses)
+        const pendingExpenses = getPendingInserts<Expense>('expenses', user.id, farmIds)
+        const nextExpenses = mergePendingRecords(mappedExpenses, pendingExpenses)
+        setExpenses(nextExpenses)
+        try {
+          writeCachedRecords(
+            getOfflineCacheKey('expenses', user.id, farmIds),
+            nextExpenses,
+          )
+        } catch (cacheError) {
+          console.error('Failed to cache expenses for offline use:', cacheError)
+        }
       }
       
     } catch (err) {
+      if (isOfflineError(err) && user) {
+        const farmIds = showAllFarms ? farms.map((farm) => farm.id) : currentFarm ? [currentFarm.id] : []
+        if (farmIds.length > 0) {
+          const cachedExpenses = readCachedRecords<Expense>(
+            getOfflineCacheKey('expenses', user.id, farmIds),
+          )
+          const pendingExpenses = getPendingInserts<Expense>('expenses', user.id, farmIds)
+          if (cachedExpenses || pendingExpenses.length > 0) {
+            setExpenses(mergePendingRecords(cachedExpenses ?? [], pendingExpenses))
+            setError(null)
+            return
+          }
+        }
+      }
       console.error('Expenses fetch error:', err)
       setError(err instanceof Error ? err.message : 'Failed to load expenses. Please refresh the page.')
     } finally {
@@ -151,17 +187,20 @@ export default function ExpensesPage() {
     setLoading(true)
     setError(null)
     
+    const expensePayload: Database['public']['Tables']['expenses']['Insert'] = {
+      id: crypto.randomUUID(),
+      category,
+      description,
+      amount: parseFloat(amount),
+      date,
+      user_id: user.id,
+      farm_id: currentFarm.id,
+    }
+
     try {
       const { data, error } = await supabase
         .from('expenses')
-        .insert([{ 
-          category, 
-          description, 
-          amount: parseFloat(amount), 
-          date,
-          user_id: user.id,
-          farm_id: currentFarm.id
-        }])
+        .insert([expensePayload])
         .select()
         .single()
 
@@ -178,7 +217,20 @@ export default function ExpensesPage() {
           user_id: String(data.user_id || user.id),
           farm_id: data.farm_id ? String(data.farm_id) : currentFarm.id,
         }
-        setExpenses((prev) => [savedExpense, ...prev])
+        const nextExpenses = [savedExpense, ...expenses]
+        setExpenses(nextExpenses)
+        try {
+          writeCachedRecords(
+            getOfflineCacheKey(
+              'expenses',
+              user.id,
+              showAllFarms ? farms.map((farm) => farm.id) : currentFarm.id,
+            ),
+            nextExpenses,
+          )
+        } catch (cacheError) {
+          console.error('Failed to cache the new expense record:', cacheError)
+        }
         setCategory('')
         setDescription('')
         setAmount('')
@@ -187,6 +239,50 @@ export default function ExpensesPage() {
       }
       
     } catch (err) {
+      if (isOfflineError(err)) {
+        const offlineExpense: Expense = {
+          id: expensePayload.id ?? crypto.randomUUID(),
+          category: expensePayload.category,
+          description: expensePayload.description,
+          amount: Number(expensePayload.amount),
+          date: expensePayload.date ?? new Date().toISOString().split('T')[0],
+          created_at: expensePayload.created_at ?? new Date().toISOString(),
+          user_id: expensePayload.user_id,
+          farm_id: expensePayload.farm_id,
+        }
+        try {
+          enqueueMutation({
+            table: 'expenses',
+            operation: 'insert',
+            payload: { ...expensePayload, id: offlineExpense.id },
+          })
+        } catch (queueError) {
+          console.error('Failed to save the expense for offline sync:', queueError)
+          setError('Could not save this expense offline. Check available device storage and try again.')
+          return
+        }
+        const nextExpenses = [offlineExpense, ...expenses]
+        setExpenses(nextExpenses)
+        try {
+          writeCachedRecords(
+            getOfflineCacheKey(
+              'expenses',
+              user.id,
+              showAllFarms ? farms.map((farm) => farm.id) : currentFarm.id,
+            ),
+            nextExpenses,
+          )
+        } catch (cacheError) {
+          console.error('Failed to cache the offline expense record:', cacheError)
+        }
+        setCategory('')
+        setDescription('')
+        setAmount('')
+        setDate(new Date().toISOString().split('T')[0])
+        setOpen(false)
+        setError(null)
+        return
+      }
       console.error('Expense save error:', err)
       setError(err instanceof Error ? err.message : 'Failed to save expense. Please try again.')
     } finally {
@@ -209,7 +305,20 @@ export default function ExpensesPage() {
 
       if (error) throw new Error('Failed to delete expense: ' + error.message)
 
-      setExpenses((prev) => prev.filter((e) => e.id !== id))
+      const nextExpenses = expenses.filter((expense) => expense.id !== id)
+      setExpenses(nextExpenses)
+      try {
+        writeCachedRecords(
+          getOfflineCacheKey(
+            'expenses',
+            user.id,
+            showAllFarms ? farms.map((farm) => farm.id) : currentFarm.id,
+          ),
+          nextExpenses,
+        )
+      } catch (cacheError) {
+        console.error('Failed to update the cached expense records:', cacheError)
+      }
       
     } catch (err) {
       console.error('Delete error:', err)

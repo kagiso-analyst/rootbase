@@ -29,6 +29,7 @@ import {
 } from '@/components/ui/select'
 import { createClient } from '@/lib/supabase/client'
 import { useFarm } from '@/lib/farm-context'
+import { getOfflineCacheKey, readCachedRecords, writeCachedRecords } from '@/lib/offline-queue'
 import Link from 'next/link'
 import { useParams } from 'next/navigation'
 
@@ -105,7 +106,8 @@ export default function InventoryDetailPage() {
   useEffect(() => {
     async function checkAuth() {
       try {
-        const { data: { user } } = await supabase.auth.getUser()
+        const { data: { session } } = await supabase.auth.getSession()
+        const user = session?.user ?? null
         setUser(user)
       } catch (err) {
         console.error('Auth check error:', err)
@@ -139,6 +141,18 @@ export default function InventoryDetailPage() {
 
       if (itemError) throw itemError
       setItem(itemData)
+      const cacheKey = getOfflineCacheKey('inventory_items', user.id, currentFarm.id)
+      const cachedItems = readCachedRecords<InventoryItem>(cacheKey)
+      if (cachedItems) {
+        try {
+          writeCachedRecords(
+            cacheKey,
+            [itemData as InventoryItem, ...cachedItems.filter((cachedItem) => cachedItem.id !== itemId)],
+          )
+        } catch (cacheError) {
+          console.error('Failed to update the cached inventory item:', cacheError)
+        }
+      }
 
       // Fetch stock movements
       const { data: movementData, error: movementError } = await supabase

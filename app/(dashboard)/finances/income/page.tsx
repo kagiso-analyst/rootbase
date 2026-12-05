@@ -25,6 +25,16 @@ import {
 import { createClient } from '@/lib/supabase/client'
 import { useFarm } from '@/lib/farm-context'
 import { cn, formatCurrency } from '@/lib/utils'
+import { Database } from '@/lib/database.types'
+import {
+  enqueueMutation,
+  getOfflineCacheKey,
+  getPendingInserts,
+  isOfflineError,
+  mergePendingRecords,
+  readCachedRecords,
+  writeCachedRecords,
+} from '@/lib/offline-queue'
 import Link from 'next/link'
 
 const CATEGORIES = [
@@ -70,7 +80,8 @@ export default function IncomePage() {
   useEffect(() => {
     async function checkAuth() {
       try {
-        const { data: { user } } = await supabase.auth.getUser()
+        const { data: { session } } = await supabase.auth.getSession()
+        const user = session?.user ?? null
         setUser(user)
       } catch (err) {
         console.error('Auth check error:', err)
@@ -110,10 +121,28 @@ export default function IncomePage() {
           buyer_name: item.buyer_name ?? '',
           created_at: item.created_at ?? '',
         })) as Income[]
-        setIncomes(mappedIncome)
+        const pendingIncome = getPendingInserts<Income>('income', user.id, currentFarm.id)
+        const nextIncome = mergePendingRecords(mappedIncome, pendingIncome)
+        setIncomes(nextIncome)
+        try {
+          writeCachedRecords(getOfflineCacheKey('income', user.id, currentFarm.id), nextIncome)
+        } catch (cacheError) {
+          console.error('Failed to cache income for offline use:', cacheError)
+        }
       }
       
     } catch (err) {
+      if (isOfflineError(err) && user && currentFarm) {
+        const cachedIncome = readCachedRecords<Income>(
+          getOfflineCacheKey('income', user.id, currentFarm.id),
+        )
+        const pendingIncome = getPendingInserts<Income>('income', user.id, currentFarm.id)
+        if (cachedIncome || pendingIncome.length > 0) {
+          setIncomes(mergePendingRecords(cachedIncome ?? [], pendingIncome))
+          setError(null)
+          return
+        }
+      }
       console.error('Income fetch error:', err)
       setError(err instanceof Error ? err.message : 'Failed to load income records. Please refresh the page.')
     } finally {
@@ -140,25 +169,36 @@ export default function IncomePage() {
     setLoading(true)
     setError(null)
     
+    const incomeId = crypto.randomUUID()
+    const createdAt = new Date().toISOString()
+    const incomePayload: Database['public']['Tables']['income']['Insert'] = {
+      id: incomeId,
+      category,
+      description,
+      amount: parseFloat(amount),
+      date,
+      buyer_name: buyerName || null,
+      user_id: user.id,
+      farm_id: currentFarm.id,
+    }
+
     try {
       const { data, error } = await supabase
         .from('income')
-        .insert([{
-          category,
-          description,
-          amount: parseFloat(amount),
-          date,
-          buyer_name: buyerName || null,
-          user_id: user.id,
-          farm_id: currentFarm.id
-        }])
+        .insert([incomePayload])
         .select()
         .single()
 
       if (error) throw new Error('Failed to save income: ' + error.message)
 
       if (data) {
-        setIncomes((prev) => [data, ...prev])
+        const nextIncome = [data, ...incomes]
+        setIncomes(nextIncome)
+        try {
+          writeCachedRecords(getOfflineCacheKey('income', user.id, currentFarm.id), nextIncome)
+        } catch (cacheError) {
+          console.error('Failed to cache the new income record:', cacheError)
+        }
         setCategory('')
         setDescription('')
         setAmount('')
@@ -168,6 +208,42 @@ export default function IncomePage() {
       }
       
     } catch (err) {
+      if (isOfflineError(err)) {
+        const offlineIncome: Income = {
+          ...incomePayload,
+          id: incomeId,
+          amount: Number(incomePayload.amount),
+          date: incomePayload.date ?? new Date().toISOString().split('T')[0],
+          buyer_name: incomePayload.buyer_name ?? null,
+          created_at: createdAt,
+        }
+        try {
+          enqueueMutation({
+            table: 'income',
+            operation: 'insert',
+            payload: incomePayload,
+          })
+        } catch (queueError) {
+          console.error('Failed to save the income record for offline sync:', queueError)
+          setError('Could not save this income record offline. Check available device storage and try again.')
+          return
+        }
+        const nextIncome = [offlineIncome, ...incomes]
+        setIncomes(nextIncome)
+        try {
+          writeCachedRecords(getOfflineCacheKey('income', user.id, currentFarm.id), nextIncome)
+        } catch (cacheError) {
+          console.error('Failed to cache the offline income record:', cacheError)
+        }
+        setCategory('')
+        setDescription('')
+        setAmount('')
+        setDate(new Date().toISOString().split('T')[0])
+        setBuyerName('')
+        setOpen(false)
+        setError(null)
+        return
+      }
       console.error('Income save error:', err)
       setError(err instanceof Error ? err.message : 'Failed to save income. Please try again.')
     } finally {
@@ -190,7 +266,13 @@ export default function IncomePage() {
 
       if (error) throw new Error('Failed to delete income: ' + error.message)
 
-      setIncomes((prev) => prev.filter((i) => i.id !== id))
+      const nextIncome = incomes.filter((income) => income.id !== id)
+      setIncomes(nextIncome)
+      try {
+        writeCachedRecords(getOfflineCacheKey('income', user.id, currentFarm.id), nextIncome)
+      } catch (cacheError) {
+        console.error('Failed to update the cached income records:', cacheError)
+      }
       
     } catch (err) {
       console.error('Delete error:', err)

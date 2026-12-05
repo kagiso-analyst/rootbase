@@ -45,6 +45,10 @@
 - Complete data isolation per farm
 - Switch farms instantly
 
+### Offline Use (Limited)
+
+After the farm and record lists have loaded while online, RootBase caches farm, task, crop, income, expense, and inventory data in the browser. New records in those sections can be created offline and are queued to sync when the connection returns. Offline editing and deletion, crop activity logs, stock movements, uploads, and other modules still require a connection. Cached farm data is stored in browser storage, so use care on shared devices.
+
 ---
 
 ## 👩🏾‍🌾 How To Use RootBase
