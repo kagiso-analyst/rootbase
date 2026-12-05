@@ -1,6 +1,7 @@
 // app/page.tsx
 
 import Link from 'next/link'
+import Image from 'next/image'
 import { 
   Check, BarChart2, CheckSquare, BookOpen, Package, Cloud, 
   PawPrint, Wrench, Leaf, Sparkles, Rocket, TrendingUp,
@@ -41,6 +42,18 @@ export default function LandingPage() {
           RootBase is the all-in-one digital farm manager for African farmers.
           Track finances, crops, livestock, weather and tasks — beautifully, in one place.
         </p>
+
+        <div className="max-w-4xl mx-auto mb-10 overflow-hidden rounded-2xl sm:rounded-3xl border border-[#D8F3DC] shadow-xl shadow-green-900/10">
+          <Image
+            src="/images/rootbase-farmer-tablet.jpg"
+            alt="A farmer reviews RootBase on a tablet while standing among crop rows."
+            width={1512}
+            height={688}
+            sizes="(max-width: 896px) 100vw, 896px"
+            preload
+            className="block h-auto w-full"
+          />
+        </div>
 
         <div className="flex flex-col items-stretch justify-center gap-3 sm:flex-row sm:items-center">
           <Link href="/register" className="bg-[#1B4332] text-white px-8 py-3.5 rounded-xl font-semibold hover:bg-[#2D6A4F] transition-all shadow-lg shadow-green-900/20">
