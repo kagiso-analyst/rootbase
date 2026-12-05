@@ -5,7 +5,7 @@ import Image from 'next/image'
 import { 
   Check, BarChart2, CheckSquare, BookOpen, Package, Cloud, 
   PawPrint, Wrench, Leaf, Sparkles, Rocket, TrendingUp,
-  ArrowRight, Play, Users, Zap, Star, Building2
+  ArrowRight, Play, Users, Zap, Star, Building2, Sun, Wind, Camera
 } from 'lucide-react'
 import { Logo } from '@/components/ui/Logo'
 
@@ -591,6 +591,97 @@ export default function LandingPage() {
                 </div>
                 <h3 className="font-semibold text-[#1B4332] mb-2">{title}</h3>
                 <p className="text-sm text-gray-500 leading-relaxed">{desc}</p>
+                {title === 'Farm Finances' && (
+                  <div className="mt-4 flex min-h-16 items-center justify-between gap-3 rounded-xl bg-[#F8FBF9] px-3 py-2" aria-label="Illustrative finance preview">
+                    <div className="space-y-1.5">
+                      <p className="text-[10px] text-gray-500">Example this month</p>
+                      <p className="text-xs font-semibold text-[#1B4332]">Income <span className="text-green-700">R2,940</span></p>
+                      <p className="text-xs font-semibold text-[#1B4332]">Expenses <span className="text-rose-600">R1,180</span></p>
+                    </div>
+                    <div className="flex h-10 items-end gap-1" aria-hidden="true">
+                      {[45, 70, 55, 85, 62, 100].map((height, index) => (
+                        <span key={index} className="w-2 rounded-t bg-[#52B788]" style={{ height: `${height}%` }} />
+                      ))}
+                    </div>
+                  </div>
+                )}
+                {title === 'Crop Management' && (
+                  <div className="mt-4 flex min-h-16 flex-col justify-center rounded-xl bg-[#F8FBF9] px-3 py-2" aria-label="Illustrative crop activity timeline">
+                    <p className="mb-2 text-[10px] text-gray-500">Example · Tomatoes · Block A</p>
+                    <div className="flex items-center justify-between gap-1 text-[9px] font-medium text-[#2D6A4F]">
+                      <span className="rounded-full bg-[#D8F3DC] px-2 py-1">Planting</span>
+                      <span className="h-px flex-1 bg-[#A7D7B5]" />
+                      <span className="rounded-full bg-[#D8F3DC] px-2 py-1">Spray</span>
+                      <span className="h-px flex-1 bg-gray-200" />
+                      <span className="rounded-full bg-white px-2 py-1 text-gray-500">Harvest</span>
+                    </div>
+                  </div>
+                )}
+                {title === 'Live Weather' && (
+                  <div className="mt-4 flex min-h-16 items-center justify-between gap-2 rounded-xl bg-sky-50 px-3 py-2" aria-label="Illustrative weather and spray window">
+                    <div className="flex items-center gap-2">
+                      <Sun size={22} className="text-amber-500" aria-hidden="true" />
+                      <div>
+                        <p className="text-xs font-semibold text-sky-950">24° · Clear</p>
+                        <p className="text-[10px] text-sky-800">Example forecast</p>
+                      </div>
+                    </div>
+                    <div className="rounded-lg bg-white/80 px-2 py-1.5 text-right">
+                      <p className="flex items-center justify-end gap-1 text-[9px] font-medium text-gray-500">
+                        <Wind size={11} aria-hidden="true" />
+                        Spray window
+                      </p>
+                      <p className="text-[10px] font-semibold text-green-700">Open · Low wind</p>
+                    </div>
+                  </div>
+                )}
+                {title === 'Inventory Control' && (
+                  <div className="mt-4 flex min-h-16 items-center justify-between gap-2 rounded-xl bg-amber-50 px-3 py-2" aria-label="Illustrative low-stock alert">
+                    <div className="flex items-center gap-2">
+                      <Package size={18} className="text-amber-700" aria-hidden="true" />
+                      <div>
+                        <p className="text-xs font-semibold text-gray-800">Maize seed</p>
+                        <p className="text-[10px] text-gray-500">Seed store · Example</p>
+                      </div>
+                    </div>
+                    <span className="rounded-full bg-amber-100 px-2 py-1 text-[10px] font-semibold text-amber-800">Low stock · 2 bags</span>
+                  </div>
+                )}
+                {title === 'Livestock Records' && (
+                  <div className="mt-4 flex min-h-16 items-center justify-between gap-2 rounded-xl bg-[#F8FBF9] px-3 py-2" aria-label="Illustrative livestock record">
+                    <div className="flex items-center gap-2">
+                      <PawPrint size={17} className="text-[#2D6A4F]" aria-hidden="true" />
+                      <div>
+                        <p className="text-xs font-semibold text-gray-800">Tag A-014 <span className="font-normal text-gray-500">· Example</span></p>
+                        <p className="text-[10px] text-gray-500">Vaccinated · 286 kg</p>
+                      </div>
+                    </div>
+                    <Check size={15} className="text-green-700" aria-label="Vaccination recorded" />
+                  </div>
+                )}
+                {title === 'Farm Journal' && (
+                  <div className="mt-4 flex min-h-16 items-center gap-3 rounded-xl bg-[#F8FBF9] px-3 py-2" aria-label="Illustrative field journal entry">
+                    <div className="flex h-11 w-12 shrink-0 items-center justify-center rounded-lg bg-[#D8F3DC] text-[#2D6A4F]" aria-hidden="true">
+                      <Camera size={18} />
+                    </div>
+                    <div>
+                      <p className="text-xs font-semibold text-gray-800">Field photo note</p>
+                      <p className="text-[10px] text-gray-500">Block A · Today · Example entry</p>
+                    </div>
+                  </div>
+                )}
+                {title === 'Equipment Tracking' && (
+                  <div className="mt-4 flex min-h-16 items-center justify-between gap-2 rounded-xl bg-[#F8FBF9] px-3 py-2" aria-label="Illustrative equipment service reminder">
+                    <div className="flex items-center gap-2">
+                      <Wrench size={17} className="text-[#2D6A4F]" aria-hidden="true" />
+                      <div>
+                        <p className="text-xs font-semibold text-gray-800">Irrigation pump</p>
+                        <p className="text-[10px] text-gray-500">Service check · Example</p>
+                      </div>
+                    </div>
+                    <span className="rounded-full bg-orange-100 px-2 py-1 text-[10px] font-medium text-orange-700">Due soon</span>
+                  </div>
+                )}
               </div>
             ))}
           </div>
