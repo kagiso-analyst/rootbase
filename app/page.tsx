@@ -213,7 +213,7 @@ export default function LandingPage() {
                 step: '1',
                 icon: Rocket,
                 title: 'Create Your Account',
-                desc: 'Sign up for free in under 2 minutes. No credit card required.'
+                desc: 'Sign up for free, then add a few details to make RootBase yours.'
               },
               {
                 step: '2',
@@ -228,18 +228,98 @@ export default function LandingPage() {
                 desc: 'Monitor finances, manage tasks, and make data-driven decisions.'
               }
             ].map(({ step, icon: Icon, title, desc }) => (
-              <div key={step} className="text-center group">
+              <article key={step} className="group text-center">
                 <div className="relative inline-block">
-                  <div className="w-20 h-20 bg-[#D8F3DC] rounded-full flex items-center justify-center mx-auto mb-4 group-hover:bg-[#1B4332] transition-colors">
-                    <Icon size={28} className="text-[#2D6A4F] group-hover:text-white transition-colors" />
+                  <div className="mx-auto mb-4 flex h-20 w-20 items-center justify-center rounded-full bg-[#D8F3DC] transition-colors group-hover:bg-[#1B4332]">
+                    <Icon size={28} className="text-[#2D6A4F] transition-colors group-hover:text-white" />
                   </div>
-                  <span className="absolute -top-2 -right-2 w-7 h-7 bg-[#1B4332] text-white text-sm font-bold rounded-full flex items-center justify-center">
+                  <span className="absolute -right-2 -top-2 flex h-7 w-7 items-center justify-center rounded-full bg-[#1B4332] text-sm font-bold text-white">
                     {step}
                   </span>
                 </div>
-                <h3 className="text-lg font-semibold text-[#1B4332] mb-2">{title}</h3>
-                <p className="text-sm text-gray-500">{desc}</p>
-              </div>
+                <h3 className="mb-2 text-lg font-semibold text-[#1B4332]">{title}</h3>
+                <p className="min-h-12 text-sm text-gray-500">{desc}</p>
+
+                <div className="mt-5 h-52 rounded-2xl border border-gray-200 bg-white p-4 text-left shadow-sm transition-shadow group-hover:shadow-md">
+                  {step === '1' && (
+                    <div className="space-y-3">
+                      <div className="flex items-center justify-between">
+                        <p className="text-xs font-semibold text-gray-700">Set up your farm</p>
+                        <span className="rounded-full bg-[#D8F3DC] px-2 py-1 text-[10px] font-medium text-[#2D6A4F]">Example</span>
+                      </div>
+                      <div>
+                        <p className="mb-1 text-[10px] font-medium text-gray-400">Farm name</p>
+                        <div className="rounded-lg border border-gray-200 px-3 py-2 text-xs text-gray-700">Green Valley Farm</div>
+                      </div>
+                      <div>
+                        <p className="mb-1 text-[10px] font-medium text-gray-400">Location</p>
+                        <div className="rounded-lg border border-gray-200 px-3 py-2 text-xs text-gray-700">Limpopo, South Africa</div>
+                      </div>
+                      <div>
+                        <p className="mb-1 text-[10px] font-medium text-gray-400">Your farm focuses on</p>
+                        <div className="flex gap-2">
+                          <span className="rounded-full bg-[#D8F3DC] px-3 py-1 text-[10px] font-medium text-[#2D6A4F]">Crops</span>
+                          <span className="rounded-full border border-gray-200 px-3 py-1 text-[10px] text-gray-500">Livestock</span>
+                        </div>
+                      </div>
+                    </div>
+                  )}
+
+                  {step === '2' && (
+                    <div className="flex h-full flex-col">
+                      <div className="mb-3 flex items-center justify-between">
+                        <p className="text-xs font-semibold text-gray-700">Your fields</p>
+                        <span className="text-[10px] text-gray-400">Example</span>
+                      </div>
+                      <div className="flex flex-1 items-center gap-3 rounded-xl bg-[#F8FBF9] p-3">
+                        <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-lg bg-[#D8F3DC] text-xl" aria-hidden="true">🌱</div>
+                        <div className="min-w-0 flex-1">
+                          <p className="truncate text-sm font-semibold text-[#1B4332]">Tomatoes</p>
+                          <p className="mt-0.5 text-[10px] text-gray-500">Block A · 0.8 ha</p>
+                          <p className="mt-2 text-[10px] font-medium text-[#2D6A4F]">Growing · Planted 12 Oct</p>
+                        </div>
+                        <Leaf size={18} className="shrink-0 text-[#52B788]" aria-hidden="true" />
+                      </div>
+                      <div className="mt-3 flex items-center justify-between rounded-lg border border-gray-100 px-3 py-2">
+                        <span className="text-[10px] text-gray-500">Field records in one place</span>
+                        <span className="text-[10px] font-medium text-[#2D6A4F]">View crops →</span>
+                      </div>
+                    </div>
+                  )}
+
+                  {step === '3' && (
+                    <div className="flex h-full flex-col">
+                      <div className="mb-3 flex items-center justify-between">
+                        <p className="text-xs font-semibold text-gray-700">Today on your farm</p>
+                        <span className="text-[10px] text-gray-400">Example</span>
+                      </div>
+                      <div className="space-y-2">
+                        {[
+                          { label: 'Check irrigation lines', done: true },
+                          { label: 'Scout Block A for pests', done: false },
+                        ].map(({ label, done }) => (
+                          <div key={label} className="flex items-center gap-2">
+                            <span className={`flex h-4 w-4 items-center justify-center rounded-full border ${done ? 'border-[#2D6A4F] bg-[#2D6A4F] text-white' : 'border-gray-300'}`}>
+                              {done && <Check size={10} aria-hidden="true" />}
+                            </span>
+                            <span className={`text-[10px] ${done ? 'text-gray-400 line-through' : 'text-gray-700'}`}>{label}</span>
+                          </div>
+                        ))}
+                      </div>
+                      <div className="mt-auto grid grid-cols-2 gap-2 pt-3">
+                        <div className="rounded-lg bg-sky-50 px-2 py-2">
+                          <p className="text-[9px] font-medium text-sky-700">Weather</p>
+                          <p className="mt-0.5 text-[10px] text-sky-900">24° · Clear</p>
+                        </div>
+                        <div className="rounded-lg bg-[#F0FDF4] px-2 py-2">
+                          <p className="text-[9px] font-medium text-green-700">Farm finances</p>
+                          <p className="mt-0.5 text-[10px] text-green-900">+$298 net · Example</p>
+                        </div>
+                      </div>
+                    </div>
+                  )}
+                </div>
+              </article>
             ))}
           </div>
         </div>
