@@ -2,8 +2,8 @@
 
 'use client'
 
+import Image from 'next/image'
 import { cn } from '@/lib/utils'
-import { Leaf } from 'lucide-react'
 
 interface LogoProps {
   variant?: 'full' | 'icon' | 'text'
@@ -13,10 +13,10 @@ interface LogoProps {
 }
 
 const sizeMap = {
-  sm: { text: 'text-lg', icon: 20, container: 'h-8', gap: 'gap-2' },
-  md: { text: 'text-xl', icon: 24, container: 'h-9', gap: 'gap-2.5' },
-  lg: { text: 'text-2xl', icon: 28, container: 'h-10', gap: 'gap-3' },
-  xl: { text: 'text-3xl', icon: 32, container: 'h-12', gap: 'gap-3' },
+  sm: { wordmarkWidth: 92, wordmarkHeight: 16, markSize: 32, container: 'h-8', gap: 'gap-2' },
+  md: { wordmarkWidth: 108, wordmarkHeight: 18, markSize: 36, container: 'h-9', gap: 'gap-2.5' },
+  lg: { wordmarkWidth: 120, wordmarkHeight: 20, markSize: 40, container: 'h-10', gap: 'gap-3' },
+  xl: { wordmarkWidth: 144, wordmarkHeight: 24, markSize: 48, container: 'h-12', gap: 'gap-3' },
 }
 
 export function Logo({ variant = 'full', size = 'md', className, showBadge = false }: LogoProps) {
@@ -25,30 +25,50 @@ export function Logo({ variant = 'full', size = 'md', className, showBadge = fal
   if (variant === 'icon') {
     return (
       <div className={cn("flex items-center justify-center", sizes.container, className)}>
-        <div className="w-8 h-8 bg-gradient-to-br from-[#1B4332] to-[#2D6A4F] rounded-xl flex items-center justify-center shadow-sm">
-          <Leaf size={18} className="text-[#52B788]" />
-        </div>
+        <span
+          className="flex aspect-square items-center justify-center overflow-hidden rounded-xl bg-[#D8F3DC]"
+          style={{ width: sizes.markSize, height: sizes.markSize }}
+        >
+          <Image
+            src="/images/rootbase-mark.png"
+            alt="RootBase"
+            width={sizes.markSize}
+            height={sizes.markSize}
+            className="h-full w-full object-contain"
+          />
+        </span>
       </div>
     )
   }
 
   if (variant === 'text') {
     return (
-      <span className={cn("font-bold text-[#1B4332] tracking-tight", sizes.text, className)}>
-        RootBase
-      </span>
+      <Image
+        src="/images/rootbase-wordmark.png"
+        alt="RootBase"
+        width={sizes.wordmarkWidth}
+        height={sizes.wordmarkHeight}
+        className={cn("h-auto", className)}
+      />
     )
   }
 
   return (
     <div className={cn("flex items-center", sizes.gap, className)}>
-      {/* Logo icon */}
-      <div className="w-8 h-8 bg-gradient-to-br from-[#1B4332] to-[#2D6A4F] rounded-xl flex items-center justify-center shadow-sm flex-shrink-0">
-        <Leaf size={18} className="text-[#52B788]" />
-      </div>
-      <span className={cn("font-bold text-[#1B4332] tracking-tight", sizes.text)}>
-        RootBase
-      </span>
+      <Image
+        src="/images/rootbase-mark.png"
+        alt=""
+        width={sizes.markSize}
+        height={sizes.markSize}
+        className="h-8 w-8 shrink-0 object-contain"
+      />
+      <Image
+        src="/images/rootbase-wordmark.png"
+        alt="RootBase"
+        width={sizes.wordmarkWidth}
+        height={sizes.wordmarkHeight}
+        className="h-auto"
+      />
       {showBadge && (
         <span className="text-[10px] bg-[#D8F3DC] text-[#2D6A4F] px-2 py-0.5 rounded-full font-medium">
           Beta
@@ -58,24 +78,29 @@ export function Logo({ variant = 'full', size = 'md', className, showBadge = fal
   )
 }
 
-// For SVG version (using your gemini-svg.svg)
 export function LogoWithSVG({ className, size = 'md' }: { className?: string; size?: 'sm' | 'md' | 'lg' }) {
   const sizes = {
-    sm: 'w-6 h-6',
-    md: 'w-8 h-8',
-    lg: 'w-10 h-10',
+    sm: 32,
+    md: 36,
+    lg: 40,
   }
 
   return (
     <div className={cn("flex items-center gap-2", className)}>
-      <img 
-        src="/rootbase-logo.svg" 
-        alt="RootBase" 
-        className={cn(sizes[size], "object-contain")}
+      <Image
+        src="/images/rootbase-mark.png"
+        alt=""
+        width={sizes[size]}
+        height={sizes[size]}
+        className="h-8 w-8 object-contain"
       />
-      <span className="font-bold text-[#1B4332] text-xl tracking-tight">
-        RootBase
-      </span>
+      <Image
+        src="/images/rootbase-wordmark.png"
+        alt="RootBase"
+        width={108}
+        height={18}
+        className="h-auto"
+      />
     </div>
   )
 }

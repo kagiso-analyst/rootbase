@@ -241,7 +241,7 @@ export default function Sidebar() {
       <div className="px-6 py-5 border-b border-[#2D6A4F]/50">
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-2.5">
-            <Leaf size={28} className="text-[#52B788]" />
+          <Logo variant="icon" size="md" />
             <div>
               <span className="text-xl font-bold text-white">RootBase</span>
               <p className="text-xs text-[#52B788] font-medium">Farm Management</p>

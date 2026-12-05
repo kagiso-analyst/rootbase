@@ -24,7 +24,8 @@ export const metadata: Metadata = {
     description: 'Run your farm operations from one secure dashboard with tools for finance, weather, recording, and planning.',
   },
   icons: {
-    icon: '/favicon.ico',
+    icon: '/rootbase-icon.png',
+    apple: '/rootbase-icon.png',
   },
   manifest: '/manifest.webmanifest',
 }
