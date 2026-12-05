@@ -316,8 +316,26 @@ export default function LandingPage() {
       </section>
 
       {/* Video Preview / CTA Section */}
-      <section className="py-16 px-6 bg-[#1B4332] text-white">
-        <div className="max-w-4xl mx-auto text-center">
+      <section className="relative isolate overflow-hidden px-6 py-16 text-white">
+        <video
+          autoPlay
+          muted
+          loop
+          playsInline
+          preload="metadata"
+          aria-hidden="true"
+          className="absolute inset-0 -z-20 h-full w-full object-cover"
+        >
+          <source
+            src="https://videos.pexels.com/video-files/33562073/14269045_3840_2160_30fps.mp4"
+            type="video/mp4"
+          />
+        </video>
+        <div
+          aria-hidden="true"
+          className="absolute inset-0 -z-10 bg-gradient-to-r from-black/75 via-black/55 to-black/45"
+        />
+        <div className="relative mx-auto max-w-4xl text-center">
           <div className="flex items-center justify-center gap-2 mb-4">
             <Play size={20} className="text-[#52B788]" />
             <span className="text-xs font-semibold text-[#52B788]">See It In Action</span>
