@@ -562,7 +562,7 @@ export default function AnalyticsPage() {
           <div className="space-y-2">
             {net > 0 ? (
               <p className="text-sm text-gray-600">
-                ✅ Your farm is <span className="font-semibold text-[#2D6A4F]">profitable</span> with a 
+                 Your farm is <span className="font-semibold text-[#2D6A4F]">profitable</span> with a 
                 {' '}<span className="font-semibold">{profitMargin.toFixed(1)}%</span> margin. 
                 {activeCrops > 0 && ` You have ${activeCrops} active crops generating value.`}
               </p>

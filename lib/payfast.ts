@@ -108,7 +108,7 @@ export function buildPayFastData(params: BuildPayFastDataParams): PayFastData {
   const signature = generateSignature(data, params.passphrase)
   data.signature = signature
 
-  // ✅ FIX: Type assertion with explicit validation
+  // FIX: Type assertion with explicit validation
   return data as unknown as PayFastData
 }
 

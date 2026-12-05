@@ -167,7 +167,7 @@ export function getFarmingAdvice(weather: WeatherData): string[] {
     advice.push('🔥 High fire risk — clear dry brush around buildings')
   }
   if (advice.length === 0) {
-    advice.push('✅ Good conditions for most farm activities today')
+    advice.push('Good conditions for most farm activities today')
     advice.push('🌱 Ideal weather for planting, spraying, and field work')
   }
 

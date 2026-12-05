@@ -34,7 +34,7 @@ export async function POST(request: Request) {
       }
     )
 
-    // ✅ Verify authentication
+    // Verify authentication
     const { data: { user } } = await supabase.auth.getUser()
     if (!user) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
@@ -53,7 +53,7 @@ export async function POST(request: Request) {
     }
     const { email, role, farmId } = parsedInput.data
 
-    // ✅ Verify user has permission to invite
+    // Verify user has permission to invite
     const { data: currentMember } = await supabase
       .from('team_members')
       .select('role')
@@ -82,7 +82,7 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: 'Farm not found' }, { status: 404 })
     }
 
-    // ✅ Check if user already a member
+    // Check if user already a member
     const { data: existingMember } = await supabase
       .from('team_members')
       .select('id')
@@ -94,7 +94,7 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: 'User is already a team member' }, { status: 400 })
     }
 
-    // ✅ Check for pending invitation
+    //  Check for pending invitation
     const { data: existingInvite } = await supabase
       .from('invitations')
       .select('id')
@@ -107,14 +107,14 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: 'Invitation already sent' }, { status: 400 })
     }
 
-    // ✅ Check if user exists in profiles
+    //  Check if user exists in profiles
     const { data: existingUser } = await supabase
       .from('profiles')
       .select('user_id')
       .eq('email', email)
       .maybeSingle()
 
-    // ✅ Create invitation with secure token
+    // Create invitation with secure token
     const token = generateSecureToken()
     const expiresAt = new Date()
     expiresAt.setDate(expiresAt.getDate() + 7) // 7 days
@@ -158,7 +158,7 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: inviteError.message }, { status: 500 })
     }
 
-    // ✅ Send email via Edge Function
+    // Send email via Edge Function
     const appUrl = process.env.NEXT_PUBLIC_APP_URL || 'http://localhost:3000'
     const inviteUrl = `${appUrl}/accept-invitation?token=${token}`
 

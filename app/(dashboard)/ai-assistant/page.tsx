@@ -17,7 +17,7 @@ import { createClient } from '@/lib/supabase/client'
 import { useFarm } from '@/lib/farm-context'
 import Link from 'next/link'
 
-// ✅ FIX: Define proper types
+//  FIX: Define proper types
 type Insight = {
   id: string
   type: 'insight' | 'recommendation' | 'alert'
@@ -27,7 +27,7 @@ type Insight = {
   created_at: string
 }
 
-// ✅ FIX: Define database types
+//  FIX: Define database types
 type IncomeRecord = {
   amount: number
   category: string
@@ -55,7 +55,7 @@ type InventoryRecord = {
   reorder_level: number
 }
 
-// ✅ FIX: Define farm data type
+//  FIX: Define farm data type
 type FarmData = {
   income: number
   expenses: number
@@ -97,7 +97,7 @@ export default function AIAssistantPage() {
   const supabase = createClient()
   const { currentFarm, loading: farmLoading } = useFarm()
 
-  // ✅ FIX: Properly typed farm data
+  //  FIX: Properly typed farm data
   const [farmData, setFarmData] = useState<FarmData>({
     income: 0,
     expenses: 0,
@@ -127,7 +127,7 @@ export default function AIAssistantPage() {
     setLoading(true)
 
     try {
-      // ✅ FIX: Add proper type assertions
+      //  FIX: Add proper type assertions
       const [incomeRes, expensesRes, cropsRes, tasksRes, inventoryRes] = await Promise.all([
         supabase.from('income').select('amount, category').eq('user_id', user.id).eq('farm_id', currentFarm.id),
         supabase.from('expenses').select('amount, category').eq('user_id', user.id).eq('farm_id', currentFarm.id),
@@ -136,7 +136,7 @@ export default function AIAssistantPage() {
         supabase.from('inventory_items').select('name, current_quantity, reorder_level').eq('user_id', user.id).eq('farm_id', currentFarm.id),
       ])
 
-      // ✅ FIX: Properly type the data
+      //  FIX: Properly type the data
       const incomeData = (incomeRes.data || []) as IncomeRecord[]
       const expensesData = (expensesRes.data || []) as ExpenseRecord[]
       const cropsData = (cropsRes.data || []) as CropRecord[]

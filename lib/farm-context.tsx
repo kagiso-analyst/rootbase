@@ -127,7 +127,7 @@ export function FarmProvider({ children }: { children: ReactNode }) {
 
       console.log('🔄 Switching to farm:', farm.name)
 
-      // ✅ Fix: Add await to both updates
+      // Fix: Add await to both updates
       const { error: updateError1 } = await supabase
         .from('farms')
         .update({ is_active: false })
@@ -163,7 +163,7 @@ export function FarmProvider({ children }: { children: ReactNode }) {
         console.error('Error saving active farm:', profileError)
       }
 
-      console.log('✅ Farm switched successfully to:', farm.name)
+      console.log('Farm switched successfully to:', farm.name)
       
     } catch (err) {
       console.error('❌ Error switching farm:', err)

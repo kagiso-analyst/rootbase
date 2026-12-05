@@ -22,7 +22,7 @@ export async function POST(request: Request) {
       }
     )
 
-    // ✅ Verify authentication
+    //  Verify authentication
     const { data: { user } } = await supabase.auth.getUser()
     if (!user) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
@@ -30,7 +30,7 @@ export async function POST(request: Request) {
 
     const body = await request.json()
     
-    // ✅ Validate input
+    // Validate input
     if (!body.name || typeof body.name !== 'string' || body.name.trim().length === 0) {
       return NextResponse.json({ error: 'Farm name is required' }, { status: 400 })
     }
@@ -46,7 +46,7 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: 'Total hectares must be a non-negative number' }, { status: 400 })
     }
 
-    // ✅ Check plan limits
+    // Check plan limits
     const { data: subscription } = await supabase
       .from('subscriptions')
       .select('plan')
@@ -62,7 +62,7 @@ export async function POST(request: Request) {
       .select('*', { count: 'exact', head: true })
       .eq('user_id', user.id)
 
-    // ✅ Determine max farms based on plan
+    // Determine max farms based on plan
     const maxFarms = getMaxFarms(subscription?.plan || 'free')
 
     if (count && count >= maxFarms) {
@@ -71,7 +71,7 @@ export async function POST(request: Request) {
       }, { status: 403 })
     }
 
-    // ✅ Create farm
+    // Create farm
     const { data: farm, error } = await supabase
       .from('farms')
       .insert({
@@ -89,7 +89,7 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: error.message }, { status: 500 })
     }
 
-    // ✅ Set as active farm
+    // Set as active farm
     await supabase
       .from('profiles')
       .update({ active_farm_id: farm.id })
@@ -110,7 +110,7 @@ export async function POST(request: Request) {
   }
 }
 
-// ✅ GET farms
+// GET farms
 export async function GET() {
   try {
     const cookieStore = await cookies()

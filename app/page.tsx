@@ -191,7 +191,7 @@ export default function LandingPage() {
             <div className="bg-white rounded-2xl border border-gray-200 p-6 hover:shadow-lg transition-shadow">
               <h3 className="text-xl font-bold text-[#1B4332]">Free</h3>
               <div className="mt-2">
-                <span className="text-3xl font-bold text-[#1B4332]">R0</span>
+                <span className="text-3xl font-bold text-[#1B4332]">$0</span>
                 <span className="text-sm text-gray-400">/month</span>
               </div>
               <p className="text-sm text-gray-500 mt-2">For getting started</p>
@@ -217,7 +217,7 @@ export default function LandingPage() {
               </div>
               <h3 className="text-xl font-bold text-[#1B4332]">Starter</h3>
               <div className="mt-2">
-                <span className="text-3xl font-bold text-[#1B4332]">R199</span>
+                <span className="text-3xl font-bold text-[#1B4332]">$11</span>
                 <span className="text-sm text-gray-400">/month</span>
               </div>
               <p className="text-sm text-gray-500 mt-2">For growing farms</p>
@@ -240,7 +240,7 @@ export default function LandingPage() {
             <div className="bg-gradient-to-br from-[#1B4332] to-[#2D6A4F] rounded-2xl border border-[#2D6A4F] p-6 hover:shadow-lg transition-shadow text-white">
               <h3 className="text-xl font-bold">Pro</h3>
               <div className="mt-2">
-                <span className="text-3xl font-bold">R499</span>
+                <span className="text-3xl font-bold">$29</span>
                 <span className="text-sm text-[#52B788]">/month</span>
               </div>
               <p className="text-sm text-[#D8F3DC] mt-2">For serious farming operations</p>
@@ -269,7 +269,7 @@ export default function LandingPage() {
                 <Building2 size={16} className="text-[#52B788]" />
               </h3>
               <div className="mt-2">
-                <span className="text-3xl font-bold">R999</span>
+                <span className="text-3xl font-bold">$57</span>
                 <span className="text-sm text-[#52B788]">/month</span>
               </div>
               <p className="text-sm text-[#D8F3DC] mt-2">For agri-businesses and co-ops</p>
@@ -297,7 +297,7 @@ export default function LandingPage() {
             </div>
           </div>
           <p className="text-center text-xs text-gray-400 mt-6">
-            All plans include secure payment via PayFast. Cancel anytime.
+            USD prices are approximate conversions; PayFast checkout is billed in ZAR. Cancel anytime.
           </p>
         </div>
       </section>

@@ -87,7 +87,7 @@ export async function POST(req: Request) {
       if (overdue > 0) {
         answer = `📋 You have ${overdue} overdue tasks! I recommend prioritizing urgent tasks first, then tackling high-priority items. Break large tasks into smaller steps and schedule them throughout the week.`
       } else {
-        answer = `✅ Great job! You have no overdue tasks. Stay on track by reviewing your task list daily and updating priorities as needed.`
+        answer = `Great job! You have no overdue tasks. Stay on track by reviewing your task list daily and updating priorities as needed.`
       }
     }
 
@@ -108,7 +108,7 @@ export async function POST(req: Request) {
 • 📊 Finances: Track income, expenses, and profit
 • 🌱 Crops: Manage plantings, harvests, and yields
 • 🐄 Livestock: Monitor health and breeding
-• ✅ Tasks: Organize and prioritize farm work
+• Tasks: Organize and prioritize farm work
 • 📦 Inventory: Track stock levels and reorder
 • 🌤️ Weather: Get farming advice based on conditions
 • 📖 Journal: Record daily observations

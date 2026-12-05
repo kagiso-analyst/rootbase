@@ -82,7 +82,7 @@ type Invitation = {
 }
 
 // ===== CONSTANTS =====
-// ✅ FIX: Use consistent plan names that match the app
+// FIX: Use consistent plan names that match the app
 const TEAM_PLANS = ['pro', 'business'] as const
 const PLAN_NAMES = {
   free: 'Free',
@@ -302,7 +302,7 @@ export default function TeamPage() {
     setError(null)
 
     try {
-      // ✅ FIX: Check if already a member using server API
+      // FIX: Check if already a member using server API
       const response = await fetch('/api/team/invite', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -337,7 +337,7 @@ export default function TeamPage() {
     if (!currentFarm || !user) return
 
     try {
-      // ✅ FIX: Use server API for role update
+      // FIX: Use server API for role update
       const response = await fetch('/api/team/update-role', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -370,7 +370,7 @@ export default function TeamPage() {
     if (!currentFarm || !user) return
 
     try {
-      // ✅ FIX: Use server API for removal
+      // FIX: Use server API for removal
       const response = await fetch('/api/team/remove', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -399,7 +399,7 @@ export default function TeamPage() {
     if (!confirm('Cancel this invitation?')) return
 
     try {
-      // ✅ FIX: Use server API
+      // FIX: Use server API
       const response = await fetch('/api/team/cancel-invite', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -472,7 +472,7 @@ export default function TeamPage() {
     return matchesSearch && matchesRole
   })
 
-  // ✅ FIX: Use consistent plan checking
+  // FIX: Use consistent plan checking
   const canManageTeam = TEAM_PLANS.includes(plan as (typeof TEAM_PLANS)[number])
 
   if (!authChecked || loading) {

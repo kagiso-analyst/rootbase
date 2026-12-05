@@ -28,7 +28,7 @@ export async function POST(request: Request) {
     if (!merchantKey) errors.push('PAYFAST_MERCHANT_KEY is missing')
     if (!appUrl) errors.push('NEXT_PUBLIC_APP_URL is missing')
     
-    // ✅ Validate merchant ID format (must be 8 digits)
+    // Validate merchant ID format (must be 8 digits)
     if (merchantId && !/^\d{8}$/.test(merchantId)) {
       errors.push('PAYFAST_MERCHANT_ID must be exactly 8 digits')
     }
