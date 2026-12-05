@@ -73,13 +73,13 @@ export default function LandingPage() {
                 <div className="w-3 h-3 rounded-full bg-yellow-400"></div>
                 <div className="w-3 h-3 rounded-full bg-green-400"></div>
               </div>
-              <span className="text-xs text-gray-400">Farm Dashboard</span>
+              <span className="text-xs text-gray-400">Example Farm Dashboard</span>
             </div>
             <div className="grid grid-cols-2 md:grid-cols-4 gap-3 mb-4">
               {[
-                { label: 'Income', value: 'R12,480', color: 'text-green-600' },
-                { label: 'Expenses', value: 'R7,250', color: 'text-red-500' },
-                { label: 'Net Profit', value: '+R5,230', color: 'text-[#2D6A4F]' },
+                { label: 'Income', value: '$711', color: 'text-green-600' },
+                { label: 'Expenses', value: '$413', color: 'text-red-500' },
+                { label: 'Net Profit', value: '+$298', color: 'text-[#2D6A4F]' },
                 { label: 'Active Crops', value: '6', color: 'text-blue-600' },
               ].map((item) => (
                 <div key={item.label} className="bg-white rounded-lg p-3 shadow-sm border border-gray-100">
@@ -88,10 +88,71 @@ export default function LandingPage() {
                 </div>
               ))}
             </div>
-            <div className="h-16 bg-gray-100 rounded-lg flex items-center justify-center text-gray-400 text-sm">
-              <BarChart2 size={20} className="mr-2 opacity-30" />
-              Income vs Expenses Chart
+            <div className="mb-4 flex flex-wrap items-center gap-2 text-left">
+              <span className="text-xs font-medium text-gray-400">Crops &amp; fields</span>
+              <span className="rounded-full bg-[#D8F3DC]/60 px-3 py-1 text-xs font-medium text-[#2D6A4F]">
+                Tomatoes · Block A
+              </span>
+              <span className="rounded-full bg-[#D8F3DC]/60 px-3 py-1 text-xs font-medium text-[#2D6A4F]">
+                Spinach · North Plot
+              </span>
             </div>
+            <figure
+              role="img"
+              aria-label="Example monthly income and expenses chart in US dollars, from April through September."
+              className="rounded-xl border border-gray-100 bg-white p-4 text-left"
+            >
+              <figcaption className="mb-4 flex flex-wrap items-center justify-between gap-3">
+                <div>
+                  <p className="text-sm font-semibold text-gray-700">Monthly cash flow</p>
+                  <p className="text-xs text-gray-400">Example figures · USD</p>
+                </div>
+                <div className="flex items-center gap-4 text-xs text-gray-500">
+                  <span className="flex items-center gap-1.5">
+                    <span className="h-2.5 w-2.5 rounded-sm bg-[#2D6A4F]" />
+                    Income
+                  </span>
+                  <span className="flex items-center gap-1.5">
+                    <span className="h-2.5 w-2.5 rounded-sm bg-[#F4A6A6]" />
+                    Expenses
+                  </span>
+                </div>
+              </figcaption>
+              <div className="flex gap-3">
+                <div className="flex h-32 shrink-0 flex-col justify-between pb-5 text-[10px] text-gray-400">
+                  <span>$1k</span>
+                  <span>$500</span>
+                  <span>$0</span>
+                </div>
+                <div className="relative grid h-32 flex-1 grid-cols-6 gap-2">
+                  <div className="pointer-events-none absolute inset-x-0 top-0 border-t border-dashed border-gray-100" />
+                  <div className="pointer-events-none absolute inset-x-0 top-1/2 border-t border-dashed border-gray-100" />
+                  <div className="pointer-events-none absolute inset-x-0 bottom-5 border-b border-gray-200" />
+                  {[
+                    { month: 'Apr', income: 620, expenses: 430 },
+                    { month: 'May', income: 710, expenses: 480 },
+                    { month: 'Jun', income: 675, expenses: 450 },
+                    { month: 'Jul', income: 790, expenses: 520 },
+                    { month: 'Aug', income: 840, expenses: 560 },
+                    { month: 'Sep', income: 910, expenses: 590 },
+                  ].map(({ month, income, expenses }) => (
+                    <div key={month} className="flex h-full flex-col items-center justify-end gap-1">
+                      <div className="flex h-[calc(100%-1.25rem)] w-full items-end justify-center gap-1">
+                        <div
+                          className="w-3 rounded-t bg-[#2D6A4F] sm:w-5"
+                          style={{ height: `${income / 10}%` }}
+                        />
+                        <div
+                          className="w-3 rounded-t bg-[#F4A6A6] sm:w-5"
+                          style={{ height: `${expenses / 10}%` }}
+                        />
+                      </div>
+                      <span className="h-5 text-[10px] text-gray-400">{month}</span>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            </figure>
           </div>
         </div>
       </section>
