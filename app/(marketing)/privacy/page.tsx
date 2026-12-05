@@ -34,7 +34,7 @@ export default function PrivacyPage() {
             We do not sell personal data. We may share limited information with payment processors or service providers strictly necessary to provide the requested service.
           </p>
           <p>
-            You may contact us at support@rootbase.co.za to request access to, correction of, or deletion of your personal data where applicable.
+            You may contact us at eliorashammahcrafts@gmail.com to request access to, correction of, or deletion of your personal data where applicable.
           </p>
         </div>
 

@@ -166,6 +166,7 @@ export default function WeatherPage() {
       await fetchExistingAlerts()
     } catch (err) {
       console.error('Failed to check weather alerts:', err)
+      setError('Weather loaded, but farm alerts could not be checked. Try refreshing.')
     } finally {
       setCheckingAlerts(false)
     }

@@ -111,8 +111,8 @@ export default function FAQPage() {
         <div className="mt-6 border-t border-gray-200 pt-6 text-center">
           <p className="text-xs text-gray-400">
             Can't find what you're looking for? Email us at{' '}
-            <a href="mailto:support@rootbase.co.za" className="text-[#2D6A4F] hover:underline">
-              support@rootbase.co.za
+            <a href="mailto:eliorashammahcrafts@gmail.com" className="text-[#2D6A4F] hover:underline">
+              eliorashammahcrafts@gmail.com //support@rootbase.co.za
             </a>
           </p>
         </div>

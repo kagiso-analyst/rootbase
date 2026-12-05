@@ -28,7 +28,7 @@ export default function RefundPolicyPage() {
             You may cancel your RootBase subscription at any time through your account settings. Upon cancellation, your subscription will not renew at the end of the current billing cycle.
           </p>
           <p>
-            Refunds are available within 14 days of purchase if you have not extensively used the service. Contact support@rootbase.co.za to request a refund.
+            Refunds are available within 14 days of purchase if you have not extensively used the service. Contact eliorashammahcrafts@gmail.com to request a refund.
           </p>
           <p>
             If you cancel after 14 days, you will retain access to the service until the end of your current billing period, but no refund will be issued for the remaining time.
@@ -43,7 +43,7 @@ export default function RefundPolicyPage() {
 
         <div className="mt-8 border-t border-gray-200 pt-6 text-xs text-gray-400">
           <p>Last updated: January 2026</p>
-          <p className="mt-1">Contact us at support@rootbase.co.za for any questions about your subscription.</p>
+          <p className="mt-1">Contact us at eliorashammahcrafts@gmail.com for any questions about your subscription.</p>
         </div>
       </div>
     </div>

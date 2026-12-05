@@ -109,6 +109,16 @@ npm run dev
 
 Fill in the values in `.env.local` before using Supabase, weather, PayFast, or rate-limited API features. Never commit `.env`, `.env.local`, or other files containing real credentials.
 
+### OpenWeather Setup
+
+1. Create an OpenWeather account and generate an API key from its API keys page. Confirm the key is active before testing it.
+2. Put the key in `.env.local` as `OPENWEATHER_API_KEY=your_key`. Do not add a `NEXT_PUBLIC_` prefix; the key must stay on the server.
+3. Restart `npm run dev` after changing environment variables.
+4. Sign in, then test current conditions at `http://localhost:3000/api/weather?lat=-26.2041&lon=28.0473` and farm alert forecasts at `http://localhost:3000/api/weather/alerts?lat=-26.2041&lon=28.0473`. API routes require an authenticated session.
+5. Add the same `OPENWEATHER_API_KEY` in your hosting provider's server-side environment variables and redeploy.
+
+RootBase uses OpenWeather's current weather, 5-day forecast, and geocoding endpoints. Farm alerts are derived from the next 24 hours of forecast data; they do not depend on OpenWeather's separately restricted One Call endpoint.
+
 ### Validation Commands
 
 ```bash
