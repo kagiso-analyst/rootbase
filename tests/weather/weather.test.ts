@@ -32,12 +32,13 @@ describe('fetchWeather', () => {
     })
   })
 
-  it('returns null for an unsuccessful weather API response', async () => {
+  it('surfaces the server error for an unsuccessful weather API response', async () => {
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue({
       ok: false,
+      status: 502,
       json: async () => ({ error: 'Weather service unavailable' }),
     }))
 
-    await expect(fetchWeather(-26.2041, 28.0473)).resolves.toBeNull()
+    await expect(fetchWeather(-26.2041, 28.0473)).rejects.toThrow('Weather service unavailable')
   })
 })

@@ -24,41 +24,64 @@ export type ForecastDay = {
   rainChance: number
 }
 
-export async function fetchWeather(lat: number, lon: number): Promise<WeatherData | null> {
+type WeatherApiResponse = {
+  current?: {
+    cod?: number
+    main: { temp: number; feels_like: number; humidity: number }
+    wind: { speed: number }
+    weather: Array<{ description: string; icon: string }>
+    name: string
+    sys: { country: string; sunrise: number; sunset: number }
+  }
+  forecast?: {
+    list?: Array<{
+      dt_txt: string
+      dt: number
+      main: { temp: number; humidity: number }
+      weather: Array<{ description: string; icon: string }>
+      wind: { speed: number }
+      pop?: number
+    }>
+  } | null
+  error?: string
+}
+
+type ForecastItem = NonNullable<NonNullable<WeatherApiResponse['forecast']>['list']>[number]
+
+function getWeatherRequestError(status: number, message?: string) {
+  if (status === 401 && message?.toLowerCase().includes('openweather')) {
+    return 'OpenWeather rejected the server API key. Check that the key is active.'
+  }
+  if (status === 401) {
+    return 'You are not signed in. Please sign in again to load weather.'
+  }
+  if (status === 429) {
+    return 'Weather requests are temporarily rate-limited. Please try again in a minute.'
+  }
+  if (status === 500 && message?.toLowerCase().includes('not configured')) {
+    return 'Weather is not configured on this server. Set OPENWEATHER_API_KEY and restart or redeploy.'
+  }
+  if (message) return message
+  return `Weather request failed (HTTP ${status}).`
+}
+
+export async function fetchWeather(lat: number, lon: number): Promise<WeatherData> {
   try {
     // Add timestamp to prevent caching issues
     const res = await fetch(`/api/weather?lat=${lat}&lon=${lon}&_=${Date.now()}`)
-    const json = await res.json() as {
-      current?: {
-        cod?: number
-        main: { temp: number; feels_like: number; humidity: number }
-        wind: { speed: number }
-        weather: Array<{ description: string; icon: string }>
-        name: string
-        sys: { country: string; sunrise: number; sunset: number }
-      }
-      forecast?: {
-        list?: Array<{
-          dt_txt: string
-          dt: number
-          main: { temp: number; humidity: number }
-          weather: Array<{ description: string; icon: string }>
-          wind: { speed: number }
-          pop?: number
-        }>
-      } | null
-      error?: string
+    const json = await res.json().catch(() => null) as WeatherApiResponse | null
+
+    if (!res.ok) {
+      throw new Error(getWeatherRequestError(res.status, json?.error))
     }
-    
-    if (!res.ok || !json.current || (json.current.cod !== undefined && json.current.cod !== 200)) {
-      console.warn('Weather API returned error:', json.error || json)
-      return null
+    if (!json?.current || (json.current.cod !== undefined && json.current.cod !== 200)) {
+      throw new Error(json?.error || 'Weather provider returned incomplete current conditions.')
     }
 
     const current = json.current
     const forecastData = json.forecast?.list || []
 
-    const dailyMap: Record<string, any[]> = {}
+    const dailyMap: Record<string, ForecastItem[]> = {}
     forecastData.forEach((item) => {
       const date = item.dt_txt.split(' ')[0]
       if (!dailyMap[date]) dailyMap[date] = []
@@ -68,10 +91,10 @@ export async function fetchWeather(lat: number, lon: number): Promise<WeatherDat
     const forecast: ForecastDay[] = Object.entries(dailyMap)
       .slice(0, 7)
       .map(([date, items]) => {
-        const temps = items.map((i: any) => i.main.temp)
-        const noon = items.find((i: any) => i.dt_txt.includes('12:00')) || items[0]
-        const avgRain = items.filter((i: any) => i.pop > 0).length > 0
-          ? Math.round((items.reduce((s: number, i: any) => s + i.pop, 0) / items.length) * 100)
+        const temps = items.map((item) => item.main.temp)
+        const noon = items.find((item) => item.dt_txt.includes('12:00')) || items[0]
+        const avgRain = items.some((item) => (item.pop ?? 0) > 0)
+          ? Math.round((items.reduce((sum, item) => sum + (item.pop ?? 0), 0) / items.length) * 100)
           : 0
         return {
           date,
@@ -99,21 +122,30 @@ export async function fetchWeather(lat: number, lon: number): Promise<WeatherDat
       sunset: current.sys.sunset,
       forecast,
     }
-  } catch (err) {
-    console.error('Weather error:', err)
-    return null
+  } catch (error) {
+    console.error('Weather request failed:', error)
+    if (error instanceof TypeError) {
+      throw new Error('Could not connect to the weather service. Check your internet connection and try again.')
+    }
+    throw error
   }
 }
 
-export async function searchCity(query: string): Promise<{ lat: number; lon: number } | null> {
-  try {
-    const res = await fetch(`/api/weather?q=${encodeURIComponent(query)}`)
-    const data = await res.json()
-    if (data && data[0]) return { lat: data[0].lat, lon: data[0].lon }
-    return null
-  } catch {
-    return null
+export async function searchCity(query: string): Promise<{ lat: number; lon: number }> {
+  const res = await fetch(`/api/weather?q=${encodeURIComponent(query)}`)
+  const data = await res.json().catch(() => null) as
+    | Array<{ lat: number; lon: number }>
+    | { error?: string }
+    | null
+
+  if (!res.ok) {
+    const message = !Array.isArray(data) ? data?.error : undefined
+    throw new Error(getWeatherRequestError(res.status, message))
   }
+  if (!Array.isArray(data) || !data[0]) {
+    throw new Error('No matching locations were returned. Try another spelling.')
+  }
+  return { lat: data[0].lat, lon: data[0].lon }
 }
 
 export function getWeatherEmoji(description: string): string {

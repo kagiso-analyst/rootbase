@@ -31,6 +31,10 @@ function formatTime(unix: number): string {
   })
 }
 
+function getRequestErrorMessage(error: unknown, fallback: string): string {
+  return error instanceof Error ? error.message : fallback
+}
+
 // Alert severity configuration
 const SEVERITY_CONFIG = {
   warning: {
@@ -182,16 +186,17 @@ export default function WeatherPage() {
     if (!navigator.geolocation) {
       setUsingGPS(false)
       const jozi = SA_CITIES[0]
-      const data = await fetchWeather(jozi.lat, jozi.lon)
-      if (data) {
+      try {
+        const data = await fetchWeather(jozi.lat, jozi.lon)
         setWeather(data)
         setLastUpdated(new Date())
         setSelectedCity(jozi.name)
         await checkAndSaveAlerts(jozi.lat, jozi.lon)
-      } else {
-        setError('Could not load weather. Please check your connection.')
+      } catch (error) {
+        setError(getRequestErrorMessage(error, 'Could not load weather. Please check your connection.'))
+      } finally {
+        setLoading(false)
       }
-      setLoading(false)
       return
     }
 
@@ -208,7 +213,7 @@ export default function WeatherPage() {
             setError('Could not load weather data. Please try again.')
           }
         } catch (err) {
-          setError('Failed to fetch weather data.')
+          setError(getRequestErrorMessage(err, 'Failed to fetch weather data.'))
           console.error('Weather fetch error:', err)
         }
         setLoading(false)
@@ -229,7 +234,8 @@ export default function WeatherPage() {
             setError('Could not load weather. Please check your connection.')
           }
         } catch (err) {
-          setError('Failed to fetch weather data.')
+          setError(getRequestErrorMessage(err, 'Failed to fetch weather data.'))
+          console.error('Weather fetch error:', err)
         }
         setLoading(false)
         setIsRefreshing(false)
@@ -261,7 +267,7 @@ export default function WeatherPage() {
         setError('Could not load weather data.')
       }
     } catch (err) {
-      setError('Failed to fetch weather data.')
+      setError(getRequestErrorMessage(err, 'Failed to fetch weather data.'))
       console.error('Weather fetch error:', err)
     }
     setLoading(false)
@@ -291,7 +297,7 @@ export default function WeatherPage() {
         setError(`"${customSearch}" not found. Try a different spelling.`)
       }
     } catch (err) {
-      setError('Failed to search for location.')
+      setError(getRequestErrorMessage(err, 'Failed to search for location.'))
       console.error('Search error:', err)
     }
     setLoading(false)
@@ -682,7 +688,7 @@ export default function WeatherPage() {
         </Button>
       </div>
 
-      {error && !error.includes('alert') && (
+      {error && !error.startsWith('⚠️') && (
         <Card className="shadow-sm border-red-200 bg-red-50">
           <CardContent className="py-3 px-4 flex items-center justify-between">
             <div className="flex items-center gap-3">
