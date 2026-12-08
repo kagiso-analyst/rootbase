@@ -48,6 +48,7 @@ type Expense = {
   category: string
   description: string | null
   amount: number
+  currency: string
   date: string
   created_at: string | null
   user_id: string
@@ -192,6 +193,7 @@ export default function ExpensesPage() {
       category,
       description,
       amount: parseFloat(amount),
+      currency: currentFarm.currency || 'ZAR',
       date,
       user_id: user.id,
       farm_id: currentFarm.id,
@@ -212,6 +214,7 @@ export default function ExpensesPage() {
           category: String(data.category || ''),
           description: data.description ? String(data.description) : '',
           amount: Number(data.amount) || 0,
+          currency: data.currency || currentFarm.currency || 'ZAR',
           date: String(data.date || date),
           created_at: data.created_at ? String(data.created_at) : '',
           user_id: String(data.user_id || user.id),
@@ -245,6 +248,7 @@ export default function ExpensesPage() {
           category: expensePayload.category,
           description: expensePayload.description,
           amount: Number(expensePayload.amount),
+          currency: expensePayload.currency || currentFarm.currency || 'ZAR',
           date: expensePayload.date ?? new Date().toISOString().split('T')[0],
           created_at: expensePayload.created_at ?? new Date().toISOString(),
           user_id: expensePayload.user_id,

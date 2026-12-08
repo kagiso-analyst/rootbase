@@ -123,6 +123,7 @@ export default function SettingsPage() {
       // Load farm data if available
       if (currentFarm) {
         setFarmName(currentFarm.name || '')
+        setCurrency(currentFarm.currency || 'ZAR')
         setProvince(currentFarm.province || '')
         setFarmType(currentFarm.farm_type || '')
         setTotalHectares(currentFarm.total_hectares?.toString() || '')
@@ -301,17 +302,37 @@ export default function SettingsPage() {
         .eq('name', farmName)
         .maybeSingle()
 
+      const existingFarmId = currentFarm && currentFarm.user_id === user.id ? currentFarm.id : existing?.id
       let error
-      if (existing) {
+      if (existingFarmId) {
+        if (existingFarmId === currentFarm?.id && currency !== (currentFarm.currency || 'ZAR')) {
+          const [incomeResult, expenseResult, budgetResult, recurringResult] = await Promise.all([
+            supabase.from('income').select('id', { count: 'exact', head: true }).eq('farm_id', currentFarm.id),
+            supabase.from('expenses').select('id', { count: 'exact', head: true }).eq('farm_id', currentFarm.id),
+            supabase.from('budgets').select('id', { count: 'exact', head: true }).eq('farm_id', currentFarm.id),
+            supabase.from('recurring_transactions').select('id', { count: 'exact', head: true }).eq('farm_id', currentFarm.id),
+          ])
+
+          if (incomeResult.error || expenseResult.error || budgetResult.error || recurringResult.error) {
+            throw new Error('Could not verify whether this farm has financial records.')
+          }
+          if ([incomeResult, expenseResult, budgetResult, recurringResult].some((result) => (result.count || 0) > 0)) {
+            throw new Error('Currency cannot be changed after financial records have been added to this farm.')
+          }
+        }
+
         const { error: updateError } = await supabase
           .from('farms')
           .update({
+            name: farmName.trim(),
+            currency,
             farm_type: farmType || null,
             province: province || null,
             total_hectares: parseFloat(totalHectares) || 0,
             updated_at: new Date().toISOString(),
           })
-          .eq('id', existing.id)
+          .eq('id', existingFarmId)
+          .eq('user_id', user.id)
         error = updateError
       } else {
         const { error: insertError } = await supabase
@@ -319,6 +340,7 @@ export default function SettingsPage() {
           .insert([{
             user_id: user.id,
             name: farmName,
+            currency,
             farm_type: farmType || null,
             province: province || null,
             total_hectares: parseFloat(totalHectares) || 0,
@@ -335,6 +357,7 @@ export default function SettingsPage() {
       
     } catch (err) {
       console.error('Farm save error:', err)
+      if (currentFarm) setCurrency(currentFarm.currency || 'ZAR')
       setSaveMessage({ type: 'error', text: err instanceof Error ? err.message : 'Failed to save farm settings' })
     } finally {
       setLoading(false)
@@ -544,25 +567,6 @@ export default function SettingsPage() {
                     </SelectContent>
                   </Select>
                 </div>
-                <div className="space-y-2">
-                  <Label className="text-sm font-medium text-gray-600 flex items-center gap-2">
-                    <DollarSign size={14} className="text-gray-400" />
-                    Currency
-                  </Label>
-                  <Select value={currency} onValueChange={(val) => setCurrency(val || 'ZAR')}>
-                    <SelectTrigger className="border-gray-200">
-                      <SelectValue />
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="ZAR">ZAR — South African Rand</SelectItem>
-                      <SelectItem value="USD">USD — US Dollar</SelectItem>
-                      <SelectItem value="KES">KES — Kenyan Shilling</SelectItem>
-                      <SelectItem value="NGN">NGN — Nigerian Naira</SelectItem>
-                      <SelectItem value="ZWL">ZWL — Zimbabwean Dollar</SelectItem>
-                      <SelectItem value="BWP">BWP — Botswana Pula</SelectItem>
-                    </SelectContent>
-                  </Select>
-                </div>
               </div>
               <Button
                 className="bg-[#2D6A4F] hover:bg-[#1B4332] text-white shadow-sm"
@@ -659,6 +663,25 @@ export default function SettingsPage() {
                   onChange={(e) => setTotalHectares(e.target.value)}
                   className="border-gray-200 focus:border-[#2D6A4F] focus:ring-[#2D6A4F]"
                 />
+              </div>
+              <div className="space-y-2">
+                <Label className="text-sm font-medium text-gray-600 flex items-center gap-2">
+                  <DollarSign size={14} className="text-gray-400" />
+                  Farm Currency
+                </Label>
+                <Select value={currency} onValueChange={(val) => setCurrency(val || 'ZAR')}>
+                  <SelectTrigger className="border-gray-200">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="ZAR">ZAR — South African Rand</SelectItem>
+                    <SelectItem value="USD">USD — US Dollar</SelectItem>
+                    <SelectItem value="KES">KES — Kenyan Shilling</SelectItem>
+                    <SelectItem value="NGN">NGN — Nigerian Naira</SelectItem>
+                    <SelectItem value="ZWL">ZWL — Zimbabwean Dollar</SelectItem>
+                    <SelectItem value="BWP">BWP — Botswana Pula</SelectItem>
+                  </SelectContent>
+                </Select>
               </div>
               <Button
                 className="bg-[#2D6A4F] hover:bg-[#1B4332] text-white shadow-sm"

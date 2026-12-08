@@ -507,7 +507,7 @@ const incomeByCategory = income
                       <div key={cat} className="group">
                         <div className="flex flex-col gap-0.5 text-xs mb-1 sm:flex-row sm:items-center sm:justify-between">
                           <span className="min-w-0 break-words text-gray-600 font-medium">{cat}</span>
-                          <span className="shrink-0 font-medium text-green-600 sm:text-right">{formatZAR(amount)} ({pct}%)</span>
+                          <span className="shrink-0 font-medium text-green-600 sm:text-right">{formatZAR(amount, currentFarm?.currency)} ({pct}%)</span>
                         </div>
                         <div className="w-full bg-gray-100 rounded-full h-1.5 overflow-hidden">
                           <div 
@@ -541,7 +541,7 @@ const incomeByCategory = income
                       <div key={cat} className="group">
                         <div className="flex flex-col gap-0.5 text-xs mb-1 sm:flex-row sm:items-center sm:justify-between">
                           <span className="min-w-0 break-words text-gray-600 font-medium">{cat}</span>
-                          <span className="shrink-0 font-medium text-red-500 sm:text-right">{formatZAR(amount)} ({pct}%)</span>
+                          <span className="shrink-0 font-medium text-red-500 sm:text-right">{formatZAR(amount, currentFarm?.currency)} ({pct}%)</span>
                         </div>
                         <div className="w-full bg-gray-100 rounded-full h-1.5 overflow-hidden">
                           <div 
@@ -628,9 +628,9 @@ const incomeByCategory = income
                 <BarChart data={monthlySummary}>
                   <CartesianGrid strokeDasharray="3 3" stroke="#F3F4F6" />
                   <XAxis dataKey="month" tick={{ fontSize: 11, fill: '#6B7280' }} />
-                  <YAxis tick={{ fontSize: 11, fill: '#6B7280' }} tickFormatter={v => `R${v}`} />
+                  <YAxis tick={{ fontSize: 11, fill: '#6B7280' }} tickFormatter={v => formatZAR(Number(v), currentFarm?.currency)} />
                   <Tooltip 
-                    formatter={(v) => [`R${Number(v).toFixed(2)}`, '']}
+                    formatter={(v) => [formatZAR(Number(v), currentFarm?.currency), '']}
                     contentStyle={{ borderRadius: '8px', border: '1px solid #E5E7EB' }}
                   />
                   <Bar dataKey="income" name="Income" fill="#52B788" radius={[3, 3, 0, 0]} />
@@ -649,9 +649,9 @@ const incomeByCategory = income
                 <LineChart data={monthlySummary}>
                   <CartesianGrid strokeDasharray="3 3" stroke="#F3F4F6" />
                   <XAxis dataKey="month" tick={{ fontSize: 11, fill: '#6B7280' }} />
-                  <YAxis tick={{ fontSize: 11, fill: '#6B7280' }} tickFormatter={v => `R${v}`} />
+                  <YAxis tick={{ fontSize: 11, fill: '#6B7280' }} tickFormatter={v => formatZAR(Number(v), currentFarm?.currency)} />
                   <Tooltip 
-                    formatter={(v) => [`R${Number(v).toFixed(2)}`, 'Net Profit']}
+                    formatter={(v) => [formatZAR(Number(v), currentFarm?.currency), 'Net Profit']}
                     contentStyle={{ borderRadius: '8px', border: '1px solid #E5E7EB' }}
                   />
                   <Line 

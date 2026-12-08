@@ -3,6 +3,7 @@
 export type Farm = {
   id: string
   name: string
+  currency: string
   farm_type: string | null
   province: string | null
   total_hectares: number
@@ -44,6 +45,7 @@ export type Expense = {
   category: string
   description: string
   amount: number
+  currency: string
   date: string
   user_id: string
   farm_id: string
@@ -55,6 +57,7 @@ export type Income = {
   category: string
   description: string
   amount: number
+  currency: string
   date: string
   buyer_name: string | null
   user_id: string

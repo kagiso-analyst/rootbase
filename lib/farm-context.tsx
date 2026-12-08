@@ -14,6 +14,7 @@ import {
 type Farm = {
   id: string
   name: string
+  currency: string
   farm_type: string | null  // 👈 Make nullable
   province: string | null   // 👈 Make nullable
   total_hectares: number

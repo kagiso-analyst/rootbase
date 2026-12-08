@@ -145,7 +145,7 @@ export default function ProfitabilityPage() {
   const formatCurrency = (amount: number) => {
     return new Intl.NumberFormat('en-ZA', {
       style: 'currency',
-      currency: 'ZAR',
+      currency: currentFarm?.currency || 'ZAR',
       minimumFractionDigits: 0,
     }).format(amount)
   }
@@ -273,9 +273,9 @@ export default function ProfitabilityPage() {
               <BarChart data={data}>
                 <CartesianGrid strokeDasharray="3 3" stroke="#F3F4F6" />
                 <XAxis dataKey="crop_name" tick={{ fontSize: 11, fill: '#6B7280' }} />
-                <YAxis tick={{ fontSize: 11, fill: '#6B7280' }} tickFormatter={v => `R${v}`} />
+                <YAxis tick={{ fontSize: 11, fill: '#6B7280' }} tickFormatter={v => formatCurrency(Number(v))} />
                 <Tooltip
-                  formatter={(v) => [`R${Number(v).toFixed(0)}`, '']}
+                  formatter={(v) => [formatCurrency(Number(v)), '']}
                   contentStyle={{ borderRadius: '8px', border: '1px solid #E5E7EB' }}
                 />
                 <Bar dataKey="profit" name="Profit" radius={[4, 4, 0, 0]}>

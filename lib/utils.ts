@@ -67,11 +67,8 @@ export function formatCurrency(amount: number, currency: string = 'ZAR'): string
   }).format(amount)
 }
 
-export function formatZAR(amount: number): string {
-  return `R${new Intl.NumberFormat('en-ZA', {
-    minimumFractionDigits: 2,
-    maximumFractionDigits: 2,
-  }).format(amount)}`
+export function formatZAR(amount: number, currency = 'ZAR'): string {
+  return formatCurrency(amount, currency)
 }
 
 export function daysBetween(date1: string | Date, date2: string | Date): number {

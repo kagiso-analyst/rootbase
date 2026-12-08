@@ -15,6 +15,7 @@ import {
 } from 'lucide-react'
 import { createClient } from '@/lib/supabase/client'
 import { useFarm } from '@/lib/farm-context'
+import { formatZAR } from '@/lib/utils'
 import Link from 'next/link'
 
 //  FIX: Define proper types
@@ -170,7 +171,7 @@ export default function AIAssistantPage() {
           id: 'profit-insight',
           type: 'insight',
           title: 'Strong Profitability',
-          description: `Your farm has generated R${net.toFixed(2)} in profit. Consider reinvesting in high-performing crops or equipment.`,
+          description: `Your farm has generated ${formatZAR(net, currentFarm.currency)} in profit. Consider reinvesting in high-performing crops or equipment.`,
           icon: ICON_MAP.profit,
           created_at: new Date().toISOString(),
         })
@@ -179,7 +180,7 @@ export default function AIAssistantPage() {
           id: 'loss-insight',
           type: 'alert',
           title: 'Operating at a Loss',
-          description: `Your farm is R${Math.abs(net).toFixed(2)} in the red. Review your expense categories and consider cost-cutting measures.`,
+          description: `Your farm is ${formatZAR(Math.abs(net), currentFarm.currency)} in the red. Review your expense categories and consider cost-cutting measures.`,
           icon: ICON_MAP.loss,
           created_at: new Date().toISOString(),
         })
@@ -260,10 +261,7 @@ export default function AIAssistantPage() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           question: question.trim(),
-          farmData: {
-            ...farmData,
-            farmName: currentFarm?.name,
-          }
+          farmId: currentFarm?.id,
         }),
       })
 

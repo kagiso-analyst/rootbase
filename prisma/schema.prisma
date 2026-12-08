@@ -32,6 +32,7 @@ model Farm {
   name             String
   description      String?
   country          String    @default("ZA")
+  currency         String    @default("ZAR")
   province         String?
   totalHectares    Decimal?
   farmType         String?

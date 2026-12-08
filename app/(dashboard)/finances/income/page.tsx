@@ -176,6 +176,7 @@ export default function IncomePage() {
       category,
       description,
       amount: parseFloat(amount),
+      currency: currentFarm.currency || 'ZAR',
       date,
       buyer_name: buyerName || null,
       user_id: user.id,

@@ -109,6 +109,10 @@ npm run dev
 
 Fill in the values in `.env.local` before using Supabase, weather, PayFast, or rate-limited API features. Never commit `.env`, `.env.local`, or other files containing real credentials.
 
+### AI Assistant Setup
+
+Set `OPENAI_API_KEY` on the server to enable model-backed answers. `OPENAI_MODEL` and `OPENAI_BASE_URL` can be changed for another OpenAI-compatible provider. The assistant sends the question and a summary of the selected farm's records to that provider; the API key remains server-side. AI access is limited to Pro and Business plans.
+
 ### OpenWeather Setup
 
 1. Create an OpenWeather account and generate an API key from its API keys page. Confirm the key is active before testing it.
@@ -143,7 +147,7 @@ The production build requires valid environment configuration. Diagnostic pages 
 - Rotate all provider credentials before deployment and store them in the hosting provider's secret manager.
 - The automated suite currently covers deterministic PayFast and rate-limit helper behavior. Supabase RLS and payment endpoint tests require a separate test project and must never run against production.
 
-Local Supabase state, generated build files, environment files, and migration files are excluded by `.gitignore` in this workspace. If migrations are used for deployment, remove the migration ignore rule and commit them as versioned database source.
+Local Supabase state, generated build files, environment files, and existing migration files are excluded by `.gitignore` in this workspace. The farm-currency migration is explicitly included; continue to version any additional migrations required for deployment.
 
 ## 🛠️ Tech Stack
 

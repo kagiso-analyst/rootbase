@@ -351,7 +351,7 @@ export default function AnalyticsPage() {
                 <TrendingUp size={16} className="text-green-600" />
               </div>
             </div>
-            <p className="text-2xl font-bold text-green-600">{formatZAR(totalIncome)}</p>
+            <p className="text-2xl font-bold text-green-600">{formatZAR(totalIncome, currentFarm?.currency)}</p>
             <p className="text-xs text-gray-400 mt-1">All time</p>
           </CardContent>
         </Card>
@@ -364,7 +364,7 @@ export default function AnalyticsPage() {
                 <TrendingDown size={16} className="text-red-500" />
               </div>
             </div>
-            <p className="text-2xl font-bold text-red-500">{formatZAR(totalExpenses)}</p>
+            <p className="text-2xl font-bold text-red-500">{formatZAR(totalExpenses, currentFarm?.currency)}</p>
             <p className="text-xs text-gray-400 mt-1">All time</p>
           </CardContent>
         </Card>
@@ -378,7 +378,7 @@ export default function AnalyticsPage() {
               </div>
             </div>
             <p className={`text-2xl font-bold ${isProfit ? 'text-[#2D6A4F]' : 'text-red-500'}`}>
-              {isProfit ? '+' : '-'}{formatZAR(Math.abs(net))}
+              {isProfit ? '+' : '-'}{formatZAR(Math.abs(net), currentFarm?.currency)}
             </p>
             <p className="text-xs text-gray-400 mt-1">Margin: {profitMargin.toFixed(1)}%</p>
           </CardContent>
@@ -427,9 +427,9 @@ export default function AnalyticsPage() {
               <BarChart data={monthlyData}>
                 <CartesianGrid strokeDasharray="3 3" stroke="#F3F4F6" />
                 <XAxis dataKey="month" tick={{ fontSize: 11, fill: '#6B7280' }} />
-                <YAxis tick={{ fontSize: 11, fill: '#6B7280' }} tickFormatter={v => `R${v}`} />
+                <YAxis tick={{ fontSize: 11, fill: '#6B7280' }} tickFormatter={v => formatZAR(Number(v), currentFarm?.currency)} />
                 <Tooltip 
-                  formatter={(v) => [`R${Number(v).toFixed(2)}`, '']}
+                  formatter={(v) => [formatZAR(Number(v), currentFarm?.currency), '']}
                   contentStyle={{ borderRadius: '8px', border: '1px solid #E5E7EB' }}
                 />
                 <Legend />
@@ -452,9 +452,9 @@ export default function AnalyticsPage() {
               <LineChart data={monthlyData}>
                 <CartesianGrid strokeDasharray="3 3" stroke="#F3F4F6" />
                 <XAxis dataKey="month" tick={{ fontSize: 11, fill: '#6B7280' }} />
-                <YAxis tick={{ fontSize: 11, fill: '#6B7280' }} tickFormatter={v => `R${v}`} />
+                <YAxis tick={{ fontSize: 11, fill: '#6B7280' }} tickFormatter={v => formatZAR(Number(v), currentFarm?.currency)} />
                 <Tooltip 
-                  formatter={(v) => [`R${Number(v).toFixed(2)}`, 'Net Profit']}
+                  formatter={(v) => [formatZAR(Number(v), currentFarm?.currency), 'Net Profit']}
                   contentStyle={{ borderRadius: '8px', border: '1px solid #E5E7EB' }}
                 />
                 <Line 

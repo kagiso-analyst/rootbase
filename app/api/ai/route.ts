@@ -6,6 +6,7 @@ import { createClient } from '@/lib/supabase/server'
 
 const requestSchema = z.object({
   question: z.string().trim().min(1).max(2000),
+  farmId: z.string().uuid(),
 })
 
 export async function POST(req: Request) {
@@ -19,121 +20,132 @@ export async function POST(req: Request) {
       return NextResponse.json({ error: 'A valid question is required' }, { status: 400 })
     }
 
-    const question = parsed.data.question
-    const { data: farm } = await supabase
-      .from('farms')
-      .select('id, name')
-      .eq('user_id', user.id)
-      .order('created_at', { ascending: true })
+    const { question, farmId } = parsed.data
+    const { data: subscription, error: subscriptionError } = await supabase
+      .from('subscriptions')
+      .select('plan')
+      .eq('user_email', user.email || '')
+      .eq('status', 'active')
+      .or(`expires_at.is.null,expires_at.gt.${new Date().toISOString()}`)
+      .order('expires_at', { ascending: false, nullsFirst: true })
       .limit(1)
       .maybeSingle()
+    const { data: profile, error: profileError } = await supabase
+      .from('profiles')
+      .select('plan')
+      .eq('user_id', user.id)
+      .maybeSingle()
 
-    if (!farm) return NextResponse.json({ error: 'No farm found' }, { status: 404 })
+    if (subscriptionError && profileError) {
+      return NextResponse.json({ error: 'Could not verify AI access.' }, { status: 503 })
+    }
 
-    const [incomeResult, expenseResult, cropResult, taskResult, inventoryResult] = await Promise.all([
-      supabase.from('income').select('amount').eq('farm_id', farm.id),
-      supabase.from('expenses').select('amount').eq('farm_id', farm.id),
-      supabase.from('crops').select('id', { count: 'exact', head: true }).eq('farm_id', farm.id),
-      supabase.from('tasks').select('id', { count: 'exact', head: true }).eq('farm_id', farm.id).eq('status', 'todo'),
-      supabase.from('inventory_items').select('id', { count: 'exact', head: true }).eq('farm_id', farm.id),
+    const plan = subscription?.plan || profile?.plan || 'free'
+    if (plan !== 'pro' && plan !== 'business') {
+      return NextResponse.json(
+        { error: 'AI Assistant is available on Pro and Business plans.' },
+        { status: 403 },
+      )
+    }
+
+    const apiKey = process.env.OPENAI_API_KEY
+    if (!apiKey) {
+      return NextResponse.json({ error: 'AI Assistant is not configured on this server.' }, { status: 503 })
+    }
+
+    const { data: farm } = await supabase
+      .from('farms')
+      .select('id, name, currency, province')
+      .eq('id', farmId)
+      .maybeSingle()
+
+    if (!farm) return NextResponse.json({ error: 'Farm not found or access denied.' }, { status: 404 })
+
+    const [incomeResult, expenseResult, cropResult, taskResult, inventoryResult, livestockResult] = await Promise.all([
+      supabase.from('income').select('amount').eq('farm_id', farm.id).limit(10000),
+      supabase.from('expenses').select('amount').eq('farm_id', farm.id).limit(10000),
+      supabase.from('crops').select('crop_name, status').eq('farm_id', farm.id).limit(500),
+      supabase.from('tasks').select('status, due_date').eq('farm_id', farm.id).limit(2000),
+      supabase.from('inventory_items').select('name, current_quantity, reorder_level').eq('farm_id', farm.id).limit(1000),
+      supabase.from('livestock').select('species').eq('farm_id', farm.id).limit(1000),
     ])
 
-    if (incomeResult.error || expenseResult.error) {
-      throw incomeResult.error || expenseResult.error
+    const dataErrors = [
+      incomeResult.error,
+      expenseResult.error,
+      cropResult.error,
+      taskResult.error,
+      inventoryResult.error,
+      livestockResult.error,
+    ].filter(Boolean)
+    if (dataErrors.length) {
+      console.error('AI farm context query failed:', dataErrors)
+      return NextResponse.json({ error: 'Could not load farm data for the assistant.' }, { status: 500 })
     }
 
     const totalIncome = (incomeResult.data || []).reduce((sum, item) => sum + Number(item.amount || 0), 0)
     const totalExpenses = (expenseResult.data || []).reduce((sum, item) => sum + Number(item.amount || 0), 0)
-    const farmData = {
+    const now = Date.now()
+    const crops = cropResult.data || []
+    const tasks = taskResult.data || []
+    const inventory = inventoryResult.data || []
+    const farmContext = {
       farmName: farm.name,
+      province: farm.province,
+      currency: farm.currency || 'ZAR',
       income: totalIncome,
       expenses: totalExpenses,
-      activeCrops: cropResult.count || 0,
-      overdueTasks: taskResult.count || 0,
-      lowStockItems: inventoryResult.count || 0,
-    }
-    
-    // Simulate processing time
-    await new Promise(resolve => setTimeout(resolve, 1500))
-    
-    const lowerQuestion = question.toLowerCase()
-    let answer = ''
-
-    // Financial questions
-    if (lowerQuestion.includes('profit') || lowerQuestion.includes('money') || lowerQuestion.includes('income')) {
-      const net = farmData?.income - farmData?.expenses || 0
-      if (net > 0) {
-        answer = `📈 Your farm is currently profitable! You've made R${net.toFixed(2)} in profit. Your top income source is likely your most profitable crop. I recommend tracking expenses by category to identify your highest-margin products and consider expanding those areas.`
-      } else if (net < 0) {
-        answer = `📉 Your farm is currently operating at a loss of R${Math.abs(net).toFixed(2)}. I recommend reviewing your expense categories to identify cost-saving opportunities. Consider negotiating with suppliers or optimizing input usage.`
-      } else {
-        answer = ` Your farm is breaking even. This is a good starting point! Focus on increasing revenue or reducing costs. I can help you analyze which expenses to cut first.`
-      }
+      net: totalIncome - totalExpenses,
+      activeCrops: crops.filter((crop) => crop.status === 'active').map((crop) => crop.crop_name),
+      overdueTaskCount: tasks.filter((task) =>
+        task.status !== 'done' && task.due_date && new Date(task.due_date).getTime() < now,
+      ).length,
+      lowStockItems: inventory
+        .filter((item) => Number(item.reorder_level) > 0 && Number(item.current_quantity) <= Number(item.reorder_level))
+        .map((item) => item.name),
+      livestockCount: (livestockResult.data || []).length,
     }
 
-    // Crop questions
-    else if (lowerQuestion.includes('crop') || lowerQuestion.includes('plant') || lowerQuestion.includes('harvest')) {
-      const cropCount = farmData?.activeCrops || 0
-      if (cropCount > 0) {
-        answer = `🌱 You have ${cropCount} active crops! I recommend rotating crops between fields to maintain soil health. Consider diversifying if you're relying on a single crop. A diverse crop mix can help spread risk and improve soil fertility.`
-      } else {
-        answer = `🌿 You don't have any active crops yet. Consider starting with a high-value crop like tomatoes or peppers. RootBase can help you track every stage from planting to harvest.`
-      }
+    const endpoint = (process.env.OPENAI_BASE_URL || 'https://api.openai.com/v1').replace(/\/+$/, '')
+    const model = process.env.OPENAI_MODEL || 'gpt-4o-mini'
+    const completionResponse = await fetch(`${endpoint}/chat/completions`, {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${apiKey}`,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({
+        model,
+        temperature: 0.4,
+        max_tokens: 700,
+        messages: [
+          {
+            role: 'system',
+            content: [
+              'You are RootBase, a practical farm-management assistant for small and growing farms in Africa.',
+              'Use the supplied farm context when relevant. Never claim a record or fact exists unless it appears in that context.',
+              'Give concise, actionable guidance, state uncertainty, and ask a follow-up when key details are missing.',
+              'For pesticide dosage, veterinary diagnosis, legal, or financial-credit decisions, explain that local professional guidance is needed.',
+              `Farm context: ${JSON.stringify(farmContext)}`,
+            ].join('\n'),
+          },
+          { role: 'user', content: question },
+        ],
+      }),
+      signal: AbortSignal.timeout(30000),
+    })
+
+    if (!completionResponse.ok) {
+      console.error('AI provider returned HTTP', completionResponse.status)
+      return NextResponse.json({ error: 'The AI service could not answer right now.' }, { status: 502 })
     }
 
-    // Task questions
-    else if (lowerQuestion.includes('task') || lowerQuestion.includes('todo') || lowerQuestion.includes('reminder')) {
-      const overdue = farmData?.overdueTasks || 0
-      if (overdue > 0) {
-        answer = `📋 You have ${overdue} overdue tasks! I recommend prioritizing urgent tasks first, then tackling high-priority items. Break large tasks into smaller steps and schedule them throughout the week.`
-      } else {
-        answer = `Great job! You have no overdue tasks. Stay on track by reviewing your task list daily and updating priorities as needed.`
-      }
+    const completion = await completionResponse.json() as {
+      choices?: Array<{ message?: { content?: string | null } }>
     }
-
-    // Inventory questions
-    else if (lowerQuestion.includes('inventory') || lowerQuestion.includes('stock') || lowerQuestion.includes('supply')) {
-      const lowStock = farmData?.lowStockItems || 0
-      if (lowStock > 0) {
-        answer = `📦 You have ${lowStock} items that need reordering! I recommend reviewing your inventory weekly and setting up automatic reordering for critical supplies like seed and fertiliser.`
-      } else {
-        answer = `📦 Your inventory levels look good! Continue monitoring stock levels and reorder before critical items run out.`
-      }
-    }
-
-    // General help
-    else if (lowerQuestion.includes('help') || lowerQuestion.includes('what can') || lowerQuestion.includes('how to')) {
-      answer = `🤖 I can help you with:
-      
-• 📊 Finances: Track income, expenses, and profit
-• 🌱 Crops: Manage plantings, harvests, and yields
-• 🐄 Livestock: Monitor health and breeding
-• Tasks: Organize and prioritize farm work
-• 📦 Inventory: Track stock levels and reorder
-• 🌤️ Weather: Get farming advice based on conditions
-• 📖 Journal: Record daily observations
-
-Just ask me anything about your farm!`
-    }
-
-    // Fallback
-    else {
-      answer = `🤔 That's a great question about "${question}". 
-
-Based on your farm data, I recommend focusing on what's working best. 
-
-Here are some areas I can help with:
-• Financial analysis and profitability
-• Crop planning and rotation strategies
-• Task prioritization and scheduling
-• Inventory management tips
-• Livestock health monitoring
-
-Would you like me to dive deeper into any specific area?`
-    }
-
-    if (farmData?.farmName) {
-      answer += `\n\n🌾 This advice is tailored for ${farmData.farmName}. Let me know if you need more specific guidance!`
+    const answer = completion.choices?.[0]?.message?.content?.trim()
+    if (!answer) {
+      return NextResponse.json({ error: 'The AI service returned an empty answer.' }, { status: 502 })
     }
 
     return NextResponse.json({ answer })

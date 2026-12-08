@@ -537,7 +537,7 @@ export default function DashboardPage() {
                 <TrendingUp size={16} className="text-green-600" />
               </div>
             </div>
-            <p className="text-2xl font-bold text-green-600">{formatZAR(income)}</p>
+            <p className="text-2xl font-bold text-green-600">{formatZAR(income, currentFarm?.currency)}</p>
             <p className="text-xs text-gray-400 mt-1">
               This month {incomeGrowth >= 0 ? '↑' : '↓'} {Math.abs(incomeGrowth).toFixed(1)}% vs last month
             </p>
@@ -552,7 +552,7 @@ export default function DashboardPage() {
                 <TrendingDown size={16} className="text-red-500" />
               </div>
             </div>
-            <p className="text-2xl font-bold text-red-500">{formatZAR(expenses)}</p>
+            <p className="text-2xl font-bold text-red-500">{formatZAR(expenses, currentFarm?.currency)}</p>
             <p className="text-xs text-gray-400 mt-1">
               This month {expenseGrowth >= 0 ? '↑' : '↓'} {Math.abs(expenseGrowth).toFixed(1)}% vs last month
             </p>
@@ -568,7 +568,7 @@ export default function DashboardPage() {
               </div>
             </div>
             <p className={`text-2xl font-bold ${isProfit ? 'text-[#2D6A4F]' : 'text-red-500'}`}>
-              {isProfit ? '+' : '-'}{formatZAR(Math.abs(net))}
+                {isProfit ? '+' : '-'}{formatZAR(Math.abs(net), currentFarm?.currency)}
             </p>
             <p className="text-xs text-gray-400 mt-1">
               This month {netGrowth >= 0 ? '↑' : '↓'} {Math.abs(netGrowth).toFixed(1)}% vs last month
@@ -688,9 +688,9 @@ export default function DashboardPage() {
               <BarChart data={monthlyData}>
                 <CartesianGrid strokeDasharray="3 3" stroke="#F3F4F6" />
                 <XAxis dataKey="date" tick={{ fontSize: 11, fill: '#6B7280' }} />
-                <YAxis tick={{ fontSize: 11, fill: '#6B7280' }} tickFormatter={v => `R${v}`} />
+                <YAxis tick={{ fontSize: 11, fill: '#6B7280' }} tickFormatter={v => formatZAR(Number(v), currentFarm?.currency)} />
                 <Tooltip
-                  formatter={(v) => [`R${Number(v).toFixed(2)}`, '']}
+                  formatter={(v) => [formatZAR(Number(v), currentFarm?.currency), '']}
                   contentStyle={{ borderRadius: '8px', border: '1px solid #E5E7EB' }}
                 />
                 <Bar dataKey="income" name="Income" fill="#52B788" radius={[4, 4, 0, 0]} />
@@ -731,7 +731,7 @@ export default function DashboardPage() {
                           <Cell key={`cell-${index}`} fill={entry.color || COLORS[index % COLORS.length]} />
                         ))}
                       </Pie>
-                      <Tooltip formatter={(v) => [`R${Number(v).toFixed(2)}`, '']} />
+                      <Tooltip formatter={(v) => [formatZAR(Number(v), currentFarm?.currency), '']} />
                     </PieChart>
                   </ResponsiveContainer>
                   <div className="absolute inset-0 flex items-center justify-center flex-col pointer-events-none">
