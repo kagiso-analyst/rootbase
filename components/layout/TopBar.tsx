@@ -291,10 +291,10 @@ export default function TopBar() {
   // ===== GET NOTIFICATION TOOLTIP =====
   const getNotificationTooltip = useCallback(() => {
     const parts = []
-    if (notificationDetails.overdue > 0) parts.push(`${notificationDetails.overdue} overdue tasks`)
-    if (notificationDetails.lowStock > 0) parts.push(`${notificationDetails.lowStock} low stock items`)
-    if (notificationDetails.expiringDocs > 0) parts.push(`${notificationDetails.expiringDocs} expiring documents`)
-    if (notificationDetails.alerts > 0) parts.push(`${notificationDetails.alerts} weather alerts`)
+    if (notificationDetails.overdue > 0) parts.push(`${notificationDetails.overdue} overdue task${notificationDetails.overdue === 1 ? '' : 's'}`)
+    if (notificationDetails.lowStock > 0) parts.push(`${notificationDetails.lowStock} low stock item${notificationDetails.lowStock === 1 ? '' : 's'}`)
+    if (notificationDetails.expiringDocs > 0) parts.push(`${notificationDetails.expiringDocs} expiring document${notificationDetails.expiringDocs === 1 ? '' : 's'}`)
+    if (notificationDetails.alerts > 0) parts.push(`${notificationDetails.alerts} weather alert${notificationDetails.alerts === 1 ? '' : 's'}`)
     return parts.length > 0 ? parts.join(', ') : 'No notifications'
   }, [notificationDetails])
 
@@ -337,6 +337,14 @@ export default function TopBar() {
       }
     }
   }, [currentFarm, fetchNotificationCount])
+
+  useEffect(() => {
+    const handleNotificationsUpdated = () => {
+      void fetchNotificationCount()
+    }
+    window.addEventListener('notifications-updated', handleNotificationsUpdated)
+    return () => window.removeEventListener('notifications-updated', handleNotificationsUpdated)
+  }, [fetchNotificationCount])
 
   const planBadge = getPlanBadge(userPlan)
   const farmMenuHeight = 140 + farms.length * 58

@@ -39,9 +39,17 @@ export function useNotifications(farmId: string | null) {
 
     fetchCount()
 
+    const handleNotificationsUpdated = () => {
+      void fetchCount()
+    }
+    window.addEventListener('notifications-updated', handleNotificationsUpdated)
+
     // Refresh every 5 minutes
     const interval = setInterval(fetchCount, 5 * 60 * 1000)
-    return () => clearInterval(interval)
+    return () => {
+      clearInterval(interval)
+      window.removeEventListener('notifications-updated', handleNotificationsUpdated)
+    }
   }, [farmId, supabase])
 
   return { count, loading }

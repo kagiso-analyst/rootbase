@@ -13,11 +13,11 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import {
-  Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
+  Select, SelectContent, SelectGroup, SelectItem, SelectLabel, SelectTrigger, SelectValue,
 } from '@/components/ui/select'
 import {
   fetchWeather, getWeatherEmoji, getFarmingAdvice,
-  SA_CITIES, type WeatherData, searchCity
+  AFRICAN_CITIES, AFRICAN_CITY_REGIONS, type WeatherData, searchCity
 } from '@/lib/weather'
 import { useFarm } from '@/lib/farm-context'
 import { cn } from '@/lib/utils'
@@ -170,7 +170,7 @@ export default function WeatherPage() {
   }, [user, currentFarm, fetchExistingAlerts])
 
   // ===== LOAD WEATHER FUNCTIONS =====
-  const loadWeatherByGPS = useCallback(async () => {
+  const loadWeatherByGPS = useCallback(async (forceRefresh = false) => {
     setLoading(true)
     setError('')
     setUsingGPS(true)
@@ -178,9 +178,9 @@ export default function WeatherPage() {
     
     if (!navigator.geolocation) {
       setUsingGPS(false)
-      const jozi = SA_CITIES[0]
+      const jozi = AFRICAN_CITIES[0]
       try {
-        const data = await fetchWeather(jozi.lat, jozi.lon)
+        const data = await fetchWeather(jozi.lat, jozi.lon, forceRefresh)
         setWeather(data)
         setLastUpdated(new Date())
         setSelectedCity(jozi.name)
@@ -196,7 +196,7 @@ export default function WeatherPage() {
     navigator.geolocation.getCurrentPosition(
       async (pos) => {
         try {
-          const data = await fetchWeather(pos.coords.latitude, pos.coords.longitude)
+          const data = await fetchWeather(pos.coords.latitude, pos.coords.longitude, forceRefresh)
           if (data) {
             setWeather(data)
             setLastUpdated(new Date())
@@ -215,9 +215,9 @@ export default function WeatherPage() {
       async (err) => {
         console.error('GPS error:', err)
         setUsingGPS(false)
-        const jozi = SA_CITIES[0]
+        const jozi = AFRICAN_CITIES[0]
         try {
-          const data = await fetchWeather(jozi.lat, jozi.lon)
+          const data = await fetchWeather(jozi.lat, jozi.lon, forceRefresh)
           if (data) {
             setWeather(data)
             setLastUpdated(new Date())
@@ -236,21 +236,21 @@ export default function WeatherPage() {
     )
   }, [checkAndSaveAlerts])
 
-  const loadWeatherByCity = useCallback(async (cityName: string) => {
+  const loadWeatherByCity = useCallback(async (cityName: string, forceRefresh = false) => {
     setLoading(true)
     setError('')
     setUsingGPS(false)
     setIsRefreshing(false)
     
     try {
-      const city = SA_CITIES.find(c => c.name === cityName)
+      const city = AFRICAN_CITIES.find(c => c.name === cityName)
       if (!city) {
         setError('City not found')
         setLoading(false)
         return
       }
       
-      const data = await fetchWeather(city.lat, city.lon)
+      const data = await fetchWeather(city.lat, city.lon, forceRefresh)
       if (data) {
         setWeather(data)
         setLastUpdated(new Date())
@@ -299,13 +299,13 @@ export default function WeatherPage() {
   const handleRefresh = useCallback(async () => {
     setIsRefreshing(true)
     if (usingGPS) {
-      await loadWeatherByGPS()
-    } else if (selectedCity && SA_CITIES.some(c => c.name === selectedCity)) {
-      await loadWeatherByCity(selectedCity)
+      await loadWeatherByGPS(true)
+    } else if (selectedCity && AFRICAN_CITIES.some(c => c.name === selectedCity)) {
+      await loadWeatherByCity(selectedCity, true)
     } else if (weather) {
-      await loadWeatherByGPS()
+      await loadWeatherByGPS(true)
     } else {
-      await loadWeatherByGPS()
+      await loadWeatherByGPS(true)
     }
   }, [usingGPS, selectedCity, weather, loadWeatherByGPS, loadWeatherByCity])
 
@@ -376,8 +376,8 @@ export default function WeatherPage() {
     if (autoCheckEnabled && weather && currentFarm && user) {
       alertCheckInterval.current = setInterval(async () => {
         // Get current location
-        const lat = weather.city ? SA_CITIES.find(c => c.name === weather.city)?.lat : null
-        const lon = weather.city ? SA_CITIES.find(c => c.name === weather.city)?.lon : null
+        const lat = weather.city ? AFRICAN_CITIES.find(c => c.name === weather.city)?.lat : null
+        const lon = weather.city ? AFRICAN_CITIES.find(c => c.name === weather.city)?.lon : null
         
         if (lat && lon) {
           await checkAndSaveAlerts(lat, lon)
@@ -508,15 +508,22 @@ export default function WeatherPage() {
               <SelectValue placeholder={usingGPS ? '📍 My Location' : 'Select city'} />
             </SelectTrigger>
             <SelectContent>
-              {SA_CITIES.map(city => (
-                <SelectItem key={city.name} value={city.name}>{city.name}</SelectItem>
+              {AFRICAN_CITY_REGIONS.map((region) => (
+                <SelectGroup key={region}>
+                  <SelectLabel>{region}</SelectLabel>
+                  {AFRICAN_CITIES.filter((city) => city.region === region).map((city) => (
+                    <SelectItem key={`${city.name}-${city.country}`} value={city.name}>
+                      {city.name}, {city.country}
+                    </SelectItem>
+                  ))}
+                </SelectGroup>
               ))}
             </SelectContent>
           </Select>
           <Button
             variant="outline"
             size="icon"
-            onClick={loadWeatherByGPS}
+            onClick={() => void loadWeatherByGPS(true)}
             title="Use my location"
             className="border-gray-200 hover:border-[#2D6A4F] hover:text-[#2D6A4F]"
           >

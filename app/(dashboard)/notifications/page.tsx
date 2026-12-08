@@ -6,7 +6,7 @@ import { useEffect, useState, useCallback } from 'react'
 import { 
   Bell, AlertTriangle, CheckSquare, Package, Wrench, 
   RefreshCw, Sparkles, CircleDot, Clock, FileText,
-  TrendingUp, TrendingDown, Leaf, Truck, User
+  TrendingUp, TrendingDown, Leaf, Truck, User, CloudRain
 } from 'lucide-react'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Badge } from '@/components/ui/badge'
@@ -18,10 +18,11 @@ import Link from 'next/link'
 
 type Notification = {
   id: string
-  type: 'overdue_task' | 'low_stock' | 'service_due' | 'expiry'
+  type: 'overdue_task' | 'low_stock' | 'service_due' | 'expiry' | 'weather_alert'
   title: string
   description: string
   severity: 'urgent' | 'warning' | 'info'
+  weatherAlertId?: string
 }
 
 export default function NotificationsPage() {
@@ -71,7 +72,7 @@ export default function NotificationsPage() {
       const alerts: Notification[] = []
       const today = new Date().toISOString().split('T')[0]
 
-      const [tasksRes, inventoryRes, equipmentRes, documentsRes] = await Promise.all([
+      const [tasksRes, inventoryRes, equipmentRes, documentsRes, weatherAlertsRes] = await Promise.all([
         supabase
           .from('tasks')
           .select('*')
@@ -94,12 +95,20 @@ export default function NotificationsPage() {
           .select('*')
           .eq('user_id', user.id)
           .eq('farm_id', currentFarm.id),
+        supabase
+          .from('weather_alerts')
+          .select('id, title, description, severity, date')
+          .eq('user_id', user.id)
+          .eq('farm_id', currentFarm.id)
+          .eq('is_read', false)
+          .order('date', { ascending: false }),
       ])
 
       if (tasksRes.error) throw new Error('Failed to fetch tasks: ' + tasksRes.error.message)
       if (inventoryRes.error) throw new Error('Failed to fetch inventory: ' + inventoryRes.error.message)
       if (equipmentRes.error) throw new Error('Failed to fetch equipment: ' + equipmentRes.error.message)
       if (documentsRes.error) throw new Error('Failed to fetch documents: ' + documentsRes.error.message)
+      if (weatherAlertsRes.error) throw new Error('Failed to fetch weather alerts: ' + weatherAlertsRes.error.message)
 
       // Overdue tasks
       const overdueTasks = tasksRes.data || []
@@ -168,6 +177,22 @@ export default function NotificationsPage() {
         }
       })
 
+      const weatherSeverity: Record<string, Notification['severity']> = {
+        warning: 'urgent',
+        watch: 'warning',
+        advisory: 'info',
+      }
+      ;(weatherAlertsRes.data || []).forEach(alert => {
+        alerts.push({
+          id: `weather-${alert.id}`,
+          weatherAlertId: alert.id,
+          type: 'weather_alert',
+          title: alert.title,
+          description: `${alert.description} · ${alert.date}`,
+          severity: weatherSeverity[alert.severity] || 'info',
+        })
+      })
+
       // Sort by severity
       const order = { urgent: 0, warning: 1, info: 2 }
       alerts.sort((a, b) => order[a.severity] - order[b.severity])
@@ -193,6 +218,25 @@ export default function NotificationsPage() {
   const handleRefresh = async () => {
     setIsRefreshing(true)
     await buildNotifications()
+  }
+
+  const markWeatherAlertRead = async (alertId: string) => {
+    if (!currentFarm || !user) return
+
+    const { error: updateError } = await supabase
+      .from('weather_alerts')
+      .update({ is_read: true })
+      .eq('id', alertId)
+      .eq('farm_id', currentFarm.id)
+      .eq('user_id', user.id)
+
+    if (updateError) {
+      setError('Could not dismiss this weather alert. Please try again.')
+      return
+    }
+
+    setNotifications((current) => current.filter((notification) => notification.weatherAlertId !== alertId))
+    window.dispatchEvent(new Event('notifications-updated'))
   }
 
   const SEVERITY_STYLES = {
@@ -221,6 +265,7 @@ export default function NotificationsPage() {
     low_stock:    Package,
     service_due:  Wrench,
     expiry:       AlertTriangle,
+    weather_alert: CloudRain,
   }
 
   // ===== LOADING STATE =====
@@ -406,6 +451,16 @@ export default function NotificationsPage() {
                           {notif.type.replace('_', ' ')}
                         </span>
                       </div>
+                      {notif.weatherAlertId && (
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          className="mt-2 h-8 px-2 text-xs text-[#2D6A4F]"
+                          onClick={() => void markWeatherAlertRead(notif.weatherAlertId!)}
+                        >
+                          Mark read
+                        </Button>
+                      )}
                     </div>
                   </CardContent>
                 </Card>

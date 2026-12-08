@@ -95,7 +95,7 @@ export async function GET(request: NextRequest) {
       { alerts: buildWeatherAlertCandidates(forecast.data.list) },
       {
         headers: {
-          'Cache-Control': `public, s-maxage=${CACHE_DURATION}, stale-while-revalidate=${CACHE_DURATION * 2}`,
+          'Cache-Control': `public, max-age=300, s-maxage=${CACHE_DURATION}, stale-while-revalidate=${CACHE_DURATION * 2}`,
         },
       },
     )

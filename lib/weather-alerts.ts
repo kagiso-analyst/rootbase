@@ -19,7 +19,8 @@ export async function checkWeatherAlerts(
   farmId: string,
   userId: string,
 ): Promise<WeatherAlert[]> {
-  const response = await fetch(`/api/weather/alerts?lat=${lat}&lon=${lon}`)
+  const coordinates = new URLSearchParams({ lat: lat.toFixed(2), lon: lon.toFixed(2) })
+  const response = await fetch(`/api/weather/alerts?${coordinates}`)
   const result = await response.json() as {
     alerts?: WeatherAlertCandidate[]
     error?: string

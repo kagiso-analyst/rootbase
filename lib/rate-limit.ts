@@ -19,12 +19,13 @@ export const apiRateLimiter = redis
   : null
 
 function getClientKey(request: NextRequest, userId?: string) {
-  if (userId) return `user:${userId}`
+  const scope = request.nextUrl.pathname.startsWith('/api/weather') ? 'weather' : 'general'
+  if (userId) return `user:${userId}:${scope}`
 
   const forwardedFor = request.headers.get('x-forwarded-for')
   const realIp = request.headers.get('x-real-ip')
   const address = forwardedFor?.split(',')[0]?.trim() || realIp || 'unknown'
-  return `ip:${address}`
+  return `ip:${address}:${scope}`
 }
 
 export async function checkApiRateLimit(request: NextRequest, userId?: string) {
