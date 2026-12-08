@@ -15,6 +15,7 @@ import {
 } from 'lucide-react'
 import { createClient } from '@/lib/supabase/client'
 import { useFarm } from '@/lib/farm-context'
+import { usePlanRestrictions } from '@/lib/use-plan-restrictions'
 import { formatZAR } from '@/lib/utils'
 import Link from 'next/link'
 
@@ -97,6 +98,7 @@ export default function AIAssistantPage() {
   const [showSuggestions, setShowSuggestions] = useState(true)
   const supabase = createClient()
   const { currentFarm, loading: farmLoading } = useFarm()
+  const { hasFeature, loading: planLoading } = usePlanRestrictions()
 
   //  FIX: Properly typed farm data
   const [farmData, setFarmData] = useState<FarmData>({
@@ -299,7 +301,7 @@ export default function AIAssistantPage() {
     { icon: <Package size={14} className="text-blue-500" />, label: 'Inventory management', query: 'How can I improve my inventory management?' },
   ]
 
-  if (!authChecked || farmLoading || loading) {
+  if (!authChecked || farmLoading || planLoading || loading) {
     return (
       <div className="flex items-center justify-center py-16">
         <div className="text-center">
@@ -336,6 +338,29 @@ export default function AIAssistantPage() {
             Go to Settings
           </Button>
         </Link>
+      </div>
+    )
+  }
+
+  if (!hasFeature('aiAssistant')) {
+    return (
+      <div className="space-y-6 px-4 sm:px-0">
+        <div>
+          <h1 className="text-2xl font-bold text-[#1B4332]">AI Farm Assistant</h1>
+          <p className="mt-1 text-sm text-gray-500">Farm-specific guidance and record insights</p>
+        </div>
+        <Card className="max-w-2xl shadow-sm border-0">
+          <CardContent className="flex flex-col items-start gap-4 p-6">
+            <Badge className="bg-[#D8F3DC] text-[#2D6A4F]">Pro feature</Badge>
+            <div>
+              <h2 className="text-lg font-semibold text-[#1B4332]">Available on Pro and Business</h2>
+              <p className="mt-1 text-sm text-gray-500">Upgrade your plan to ask questions about your farm records and get tailored guidance.</p>
+            </div>
+            <Link href="/subscription">
+              <Button className="bg-[#2D6A4F] text-white hover:bg-[#1B4332]">View plans</Button>
+            </Link>
+          </CardContent>
+        </Card>
       </div>
     )
   }

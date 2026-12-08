@@ -71,6 +71,7 @@ supabase/migrations/
 !supabase/migrations/
 supabase/migrations/*
 !supabase/migrations/20261208000000_add_farm_currency.sql
+!supabase/migrations/20261208001000_add_profile_role.sql
 
 # Docker
 docker-compose.override.yml

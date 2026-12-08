@@ -375,7 +375,7 @@ export default function BudgetPage() {
                   </Select>
                 </div>
                 <div className="space-y-2">
-                  <Label>Budget Amount (ZAR)</Label>
+                  <Label>Budget Amount ({currentFarm?.currency || 'ZAR'})</Label>
                   <Input
                     type="number"
                     placeholder="0.00"
@@ -500,10 +500,10 @@ export default function BudgetPage() {
                         )}
                       </div>
                       <div className="flex items-center gap-4 text-sm">
-                        <span className="text-gray-500">Budget: <span className="font-medium text-gray-700">R{budget.budget_amount.toFixed(2)}</span></span>
-                        <span className="text-gray-500">Spent: <span className={`font-medium ${isOverBudget ? 'text-red-500' : 'text-gray-700'}`}>R{budget.spent_amount.toFixed(2)}</span></span>
+                        <span className="text-gray-500">Budget: <span className="font-medium text-gray-700">{formatZAR(budget.budget_amount, currentFarm?.currency)}</span></span>
+                        <span className="text-gray-500">Spent: <span className={`font-medium ${isOverBudget ? 'text-red-500' : 'text-gray-700'}`}>{formatZAR(budget.spent_amount, currentFarm?.currency)}</span></span>
                         <span className={`font-medium ${isOverBudget ? 'text-red-500' : 'text-green-600'}`}>
-                          {isOverBudget ? '-' : '+'}R{Math.abs(budget.remaining).toFixed(2)}
+                          {isOverBudget ? '-' : '+'}{formatZAR(Math.abs(budget.remaining), currentFarm?.currency)}
                         </span>
                       </div>
                       <div className="mt-2 w-full bg-gray-100 rounded-full h-2 overflow-hidden">

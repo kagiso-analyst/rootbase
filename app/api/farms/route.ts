@@ -46,26 +46,46 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: 'Total hectares must be a non-negative number' }, { status: 400 })
     }
 
+    const supportedCurrencies = new Set(['ZAR', 'USD', 'KES', 'NGN', 'ZWL', 'BWP'])
+    const currency = body.currency === undefined ? 'ZAR' : body.currency
+    if (typeof currency !== 'string' || !supportedCurrencies.has(currency)) {
+      return NextResponse.json({ error: 'A supported farm currency is required' }, { status: 400 })
+    }
+
     // Check plan limits
-    const { data: subscription } = await supabase
+    const { data: subscription, error: subscriptionError } = await supabase
       .from('subscriptions')
       .select('plan')
-      .eq('user_id', user.id)
+      .eq('user_email', user.email || '')
       .eq('status', 'active')
       .or(`expires_at.is.null,expires_at.gt.${new Date().toISOString()}`)
       .order('expires_at', { ascending: false, nullsFirst: true })
       .limit(1)
       .maybeSingle()
 
-    const { count } = await supabase
+    const { data: profile, error: profileError } = await supabase
+      .from('profiles')
+      .select('plan')
+      .eq('user_id', user.id)
+      .maybeSingle()
+
+    if (subscriptionError && profileError) {
+      return NextResponse.json({ error: 'Could not verify your subscription plan.' }, { status: 503 })
+    }
+
+    const { count, error: countError } = await supabase
       .from('farms')
       .select('*', { count: 'exact', head: true })
       .eq('user_id', user.id)
 
-    // Determine max farms based on plan
-    const maxFarms = getMaxFarms(subscription?.plan || 'free')
+    if (countError) {
+      return NextResponse.json({ error: 'Could not verify your farm limit.' }, { status: 503 })
+    }
 
-    if (count && count >= maxFarms) {
+    // Determine max farms based on plan
+    const maxFarms = getMaxFarms(subscription?.plan || profile?.plan || 'free')
+
+    if ((count || 0) >= maxFarms) {
       return NextResponse.json({
         error: `Your plan allows a maximum of ${maxFarms === Infinity ? 'unlimited' : maxFarms} farm${maxFarms > 1 ? 's' : ''}. Please upgrade to add more.`
       }, { status: 403 })
@@ -76,6 +96,8 @@ export async function POST(request: Request) {
       .from('farms')
       .insert({
         name: body.name.trim(),
+        currency,
+        is_active: (count || 0) === 0,
         farm_type: typeof body.farm_type === 'string' ? body.farm_type.trim() || null : null,
         province: typeof body.province === 'string' ? body.province.trim() || null : null,
         total_hectares: totalHectares,

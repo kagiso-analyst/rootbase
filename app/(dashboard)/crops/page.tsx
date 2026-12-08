@@ -17,7 +17,7 @@ import {
 import Link from 'next/link'
 import { createClient } from '@/lib/supabase/client'
 import { useFarm } from '@/lib/farm-context'
-import { cn, getSeasonalGreeting } from '@/lib/utils'
+import { cn } from '@/lib/utils'
 import { Database } from '@/lib/database.types'
 import {
   enqueueMutation,
@@ -91,7 +91,6 @@ export default function CropsPage() {
   const [fetching, setFetching] = useState(true)
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
-  const [greeting, setGreeting] = useState('')
 
   // Form state
   const [cropName, setCropName] = useState('')
@@ -111,12 +110,6 @@ export default function CropsPage() {
         const { data: { session } } = await supabase.auth.getSession()
         const user = session?.user ?? null
         setUser(user)
-        if (user) {
-          const seasonal = getSeasonalGreeting(
-            user.user_metadata?.full_name?.split(' ')[0] || 'Farmer'
-          )
-          setGreeting(seasonal.greeting)
-        }
       } catch (err) {
         console.error('Auth check error:', err)
         setAuthError('Failed to authenticate. Please refresh the page.')
@@ -461,9 +454,7 @@ export default function CropsPage() {
               {currentFarm.name}
             </Badge>
           </div>
-          <p className="text-gray-500 text-sm mt-1">
-            {greeting || '🌱'}
-          </p>
+          <p className="text-gray-500 text-sm mt-1">Manage plantings, field activity, and harvests for this farm.</p>
           <div className="flex items-center gap-3 mt-1">
             <span className="text-xs text-gray-400">
               {activeCrops} active · {plannedCrops} planned · {harvestedCrops} harvested

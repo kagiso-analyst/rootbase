@@ -23,6 +23,7 @@ type Transaction = {
   category: string | null
   description: string | null
   amount: number
+  currency: string
   date: string
   buyer_name?: string | null
   farm_id: string | null
@@ -62,6 +63,7 @@ export default function FinancialReportsPage() {
   const [customEndDate, setCustomEndDate] = useState('')
   const [dateRangeType, setDateRangeType] = useState<'preset' | 'custom'>('preset')
   const [showAllFarms, setShowAllFarms] = useState(false)
+  const hasMixedFarmCurrencies = new Set(farms.map((farm) => farm.currency || 'ZAR')).size > 1
 
   // ===== CHECK AUTH =====
   useEffect(() => {
@@ -121,6 +123,7 @@ export default function FinancialReportsPage() {
         category: r.category ?? 'Other',
         description: r.description ?? '',
         amount: parseFloat(String(r.amount)) || 0,
+        currency: r.currency || farms.find((farm) => farm.id === r.farm_id)?.currency || 'ZAR',
         date: r.date,
         buyer_name: r.buyer_name ?? null,
         farm_id: r.farm_id ?? null,
@@ -132,13 +135,15 @@ export default function FinancialReportsPage() {
         category: r.category ?? 'Other',
         description: r.description ?? '',
         amount: parseFloat(String(r.amount)) || 0,
+        currency: r.currency || farms.find((farm) => farm.id === r.farm_id)?.currency || 'ZAR',
         date: r.date,
         farm_id: r.farm_id ?? null,
       }))
 
-      const all = [...incomeData, ...expenseData].sort(
-        (a, b) => new Date(b.date).getTime() - new Date(a.date).getTime()
-      )
+      const all = [...incomeData, ...expenseData].map(t => ({
+        ...t,
+        currency: t.currency || farms.find((farm) => farm.id === t.farm_id)?.currency || 'ZAR',
+      })).sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime())
       setTransactions(all)
 
       // Build monthly summary
@@ -257,7 +262,7 @@ const incomeByCategory = income
   const handleExportCSV = () => {
     if (transactions.length === 0) return
     
-    const headers = ['Date', 'Type', 'Category', 'Description', 'Amount', 'Buyer', 'Farm']
+    const headers = ['Date', 'Type', 'Category', 'Description', 'Amount', 'Currency', 'Buyer', 'Farm']
     const escapeCsv = (value: unknown) => `"${String(value ?? '').replace(/"/g, '""')}"`
     const rows = filtered.map(t => [
       t.date,
@@ -265,6 +270,7 @@ const incomeByCategory = income
       t.category,
       t.description,
       t.type === 'income' ? t.amount : -t.amount,
+        t.currency,
       t.buyer_name || '',
       showAllFarms ? (farms.find((farm) => farm.id === t.farm_id)?.name || '') : (currentFarm?.name || '')
     ])
@@ -299,6 +305,7 @@ const incomeByCategory = income
       isProfit: filteredNet >= 0,
       profitMargin: filteredIncomeTotal > 0 ? ((filteredNet / filteredIncomeTotal) * 100).toFixed(1) : '0',
       farmName: showAllFarms ? 'All farms' : currentFarm?.name || 'Farm',
+      currency: currentFarm?.currency || 'ZAR',
       income: filteredIncome.map((transaction) => ({
         ...transaction,
         farm_name: farms.find((farm) => farm.id === transaction.farm_id)?.name || null,
@@ -445,9 +452,13 @@ const incomeByCategory = income
             variant="outline"
             className="border-[#2D6A4F] text-[#2D6A4F] hover:bg-[#D8F3DC]"
             onClick={() => setShowAllFarms((value) => !value)}
+            disabled={hasMixedFarmCurrencies}
           >
             {showAllFarms ? 'Current farm only' : 'All farms'}
           </Button>
+          {hasMixedFarmCurrencies && (
+            <p className="max-w-48 text-xs text-gray-500">Choose one farm for reports because currencies differ.</p>
+          )}
         </div>
       </div>
 
@@ -568,7 +579,7 @@ const incomeByCategory = income
                 <ArrowUpRight size={16} className="text-green-600" />
               </div>
             </div>
-            <p className="break-all text-2xl font-bold text-green-600">R{totalIncome.toFixed(2)}</p>
+            <p className="break-all text-2xl font-bold text-green-600">{formatZAR(totalIncome, currentFarm?.currency)}</p>
             <p className="text-xs text-gray-400 mt-1">{income.length} transactions</p>
           </CardContent>
         </Card>
@@ -580,7 +591,7 @@ const incomeByCategory = income
                 <ArrowDownRight size={16} className="text-red-500" />
               </div>
             </div>
-            <p className="break-all text-2xl font-bold text-red-500">R{totalExpenses.toFixed(2)}</p>
+            <p className="break-all text-2xl font-bold text-red-500">{formatZAR(totalExpenses, currentFarm?.currency)}</p>
             <p className="text-xs text-gray-400 mt-1">{expenses.length} transactions</p>
           </CardContent>
         </Card>
@@ -593,7 +604,7 @@ const incomeByCategory = income
               </div>
             </div>
             <p className={`break-all text-2xl font-bold ${isProfit ? 'text-[#2D6A4F]' : 'text-red-500'}`}>
-              {isProfit ? '+' : '-'}R{Math.abs(netProfit).toFixed(2)}
+              {isProfit ? '+' : '-'}{formatZAR(Math.abs(netProfit), currentFarm?.currency)}
             </p>
             <p className="text-xs text-gray-400 mt-1">Margin: {profitMargin}%</p>
           </CardContent>
@@ -607,9 +618,7 @@ const incomeByCategory = income
               </div>
             </div>
             <p className="break-all text-2xl font-bold text-[#1B4332]">
-              R{monthlySummary.length > 0
-                ? (netProfit / monthlySummary.length).toFixed(0)
-                : '0'}
+              {formatZAR(monthlySummary.length > 0 ? netProfit / monthlySummary.length : 0, currentFarm?.currency)}
             </p>
             <p className="text-xs text-gray-400 mt-1">Net profit/month</p>
           </CardContent>
@@ -743,10 +752,10 @@ const incomeByCategory = income
                     </div>
                     <div className="text-left self-center sm:text-right">
                       <p className={`font-semibold ${t.type === 'income' ? 'text-green-600' : 'text-red-500'}`}>
-                        {t.type === 'income' ? '+' : '-'}R{t.amount.toFixed(2)}
+                        {t.type === 'income' ? '+' : '-'}{formatZAR(t.amount, currentFarm?.currency)}
                       </p>
                       <p className={`text-xs mt-0.5 font-mono ${t.runningBalance >= 0 ? 'text-gray-400' : 'text-red-400'}`}>
-                        Bal: R{t.runningBalance.toFixed(2)}
+                        Bal: {formatZAR(t.runningBalance, currentFarm?.currency)}
                       </p>
                     </div>
                   </div>
@@ -758,16 +767,16 @@ const incomeByCategory = income
                 <div className="grid grid-cols-1 gap-3 text-center max-w-2xl mx-auto sm:grid-cols-3 sm:gap-4">
                   <div className="bg-white rounded-lg p-3 shadow-sm">
                     <p className="text-xs text-gray-400 font-medium">Total Income</p>
-                    <p className="text-sm font-bold text-green-600">+R{totalIncome.toFixed(2)}</p>
+                    <p className="text-sm font-bold text-green-600">+{formatZAR(totalIncome, currentFarm?.currency)}</p>
                   </div>
                   <div className="bg-white rounded-lg p-3 shadow-sm">
                     <p className="text-xs text-gray-400 font-medium">Total Expenses</p>
-                    <p className="text-sm font-bold text-red-500">-R{totalExpenses.toFixed(2)}</p>
+                    <p className="text-sm font-bold text-red-500">-{formatZAR(totalExpenses, currentFarm?.currency)}</p>
                   </div>
                   <div className={`bg-white rounded-lg p-3 shadow-sm ${isProfit ? 'border-l-4 border-[#52B788]' : 'border-l-4 border-red-400'}`}>
                     <p className="text-xs text-gray-400 font-medium">Net {isProfit ? 'Profit' : 'Loss'}</p>
                     <p className={`text-sm font-bold ${isProfit ? 'text-[#2D6A4F]' : 'text-red-500'}`}>
-                      {isProfit ? '+' : '-'}R{Math.abs(netProfit).toFixed(2)}
+                      {isProfit ? '+' : '-'}{formatZAR(Math.abs(netProfit), currentFarm?.currency)}
                     </p>
                   </div>
                 </div>
@@ -791,12 +800,12 @@ const incomeByCategory = income
             {Object.entries(incomeByCategory).sort((a,b) => b[1]-a[1]).map(([cat, amt]) => (
               <div key={cat} className="flex justify-between py-1.5 pl-4 hover:bg-gray-50 rounded transition-colors">
                 <span className="text-sm text-gray-600">{cat}</span>
-                <span className="text-sm text-green-600 font-medium">R{amt.toFixed(2)}</span>
+                <span className="text-sm text-green-600 font-medium">{formatZAR(amt, currentFarm?.currency)}</span>
               </div>
             ))}
             <div className="flex justify-between py-2 border-t-2 border-green-200 mt-1 font-semibold">
               <span className="text-sm text-gray-700">Total Income</span>
-              <span className="text-sm text-green-600">R{totalIncome.toFixed(2)}</span>
+              <span className="text-sm text-green-600">{formatZAR(totalIncome, currentFarm?.currency)}</span>
             </div>
 
             <div className="flex justify-between py-2 border-b border-gray-200 mt-4">
@@ -805,12 +814,12 @@ const incomeByCategory = income
             {Object.entries(expensesByCategory).sort((a,b) => b[1]-a[1]).map(([cat, amt]) => (
               <div key={cat} className="flex justify-between py-1.5 pl-4 hover:bg-gray-50 rounded transition-colors">
                 <span className="text-sm text-gray-600">{cat}</span>
-                <span className="text-sm text-red-500 font-medium">R{amt.toFixed(2)}</span>
+                <span className="text-sm text-red-500 font-medium">{formatZAR(amt, currentFarm?.currency)}</span>
               </div>
             ))}
             <div className="flex justify-between py-2 border-t-2 border-red-200 mt-1 font-semibold">
               <span className="text-sm text-gray-700">Total Expenses</span>
-              <span className="text-sm text-red-500">R{totalExpenses.toFixed(2)}</span>
+              <span className="text-sm text-red-500">{formatZAR(totalExpenses, currentFarm?.currency)}</span>
             </div>
 
             <div className={`flex justify-between py-3 border-t-2 mt-4 px-4 rounded-lg ${isProfit ? 'bg-[#D8F3DC] border-[#52B788]' : 'bg-red-50 border-red-300'}`}>
@@ -818,7 +827,7 @@ const incomeByCategory = income
                 NET {isProfit ? 'PROFIT' : 'LOSS'}
               </span>
               <span className={`text-base font-bold ${isProfit ? 'text-[#2D6A4F]' : 'text-red-500'}`}>
-                R{Math.abs(netProfit).toFixed(2)}
+                {formatZAR(Math.abs(netProfit), currentFarm?.currency)}
               </span>
             </div>
 

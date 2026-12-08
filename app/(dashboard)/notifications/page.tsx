@@ -13,7 +13,7 @@ import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { createClient } from '@/lib/supabase/client'
 import { useFarm } from '@/lib/farm-context'
-import { cn, getSeasonalGreeting } from '@/lib/utils'
+import { cn } from '@/lib/utils'
 import Link from 'next/link'
 
 type Notification = {
@@ -39,7 +39,6 @@ export default function NotificationsPage() {
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
   const [isRefreshing, setIsRefreshing] = useState(false)
-  const [greeting, setGreeting] = useState('')
 
   // ===== CHECK AUTH =====
   useEffect(() => {
@@ -47,12 +46,6 @@ export default function NotificationsPage() {
       try {
         const { data: { user } } = await supabase.auth.getUser()
         setUser(user)
-        if (user) {
-          const seasonal = getSeasonalGreeting(
-            user.user_metadata?.full_name?.split(' ')[0] || 'Farmer'
-          )
-          setGreeting(seasonal.greeting)
-        }
       } catch (err) {
         console.error('Auth check error:', err)
         setAuthError('Failed to authenticate. Please refresh the page.')
@@ -321,10 +314,7 @@ export default function NotificationsPage() {
               {currentFarm.name}
             </Badge>
           </div>
-          <p className="text-gray-500 text-sm mt-1 flex items-center gap-2">
-            <span>{greeting || 'Stay on top of alerts'}</span>
-            <span className="text-base">{getSeasonalGreeting(user?.user_metadata?.full_name?.split(' ')[0] || 'Farmer').emoji}</span>
-          </p>
+          <p className="text-gray-500 text-sm mt-1">Review reminders and alerts for this farm.</p>
         </div>
         <Button
           variant="outline"

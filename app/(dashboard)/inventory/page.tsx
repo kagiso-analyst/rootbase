@@ -17,6 +17,7 @@ import {
 } from '@/components/ui/select'
 import { createClient } from '@/lib/supabase/client'
 import { useFarm } from '@/lib/farm-context'
+import { formatZAR } from '@/lib/utils'
 import { Database } from '@/lib/database.types'
 import {
   enqueueMutation,
@@ -568,7 +569,7 @@ export default function InventoryPage() {
         </Card>
         <Card className="shadow-sm border-0 bg-gradient-to-br from-blue-50 to-white">
           <CardContent className="pt-4 pb-4 text-center">
-            <p className="text-3xl font-bold text-[#1B4332]">R{totalValue.toFixed(0)}</p>
+            <p className="text-3xl font-bold text-[#1B4332]">{formatZAR(totalValue, currentFarm?.currency)}</p>
             <p className="text-xs text-gray-400 mt-1 font-medium">Total Value</p>
           </CardContent>
         </Card>

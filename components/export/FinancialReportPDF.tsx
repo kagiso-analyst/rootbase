@@ -295,6 +295,7 @@ interface ReportData {
   isProfit: boolean
   profitMargin: string
   farmName: string
+  currency: string
 }
 
 type MonthlyStatement = {
@@ -393,16 +394,16 @@ export function FinancialReportPDF({ data }: { data: ReportData }) {
         <View style={styles.metricGrid}>
           <View style={styles.metricCard}>
             <Text style={styles.metricLabel}>Total income</Text>
-            <Text style={[styles.metricValue, { color: colors.income }]}>{formatZAR(data.totalIncome)}</Text>
+            <Text style={[styles.metricValue, { color: colors.income }]}>{formatZAR(data.totalIncome, data.currency)}</Text>
           </View>
           <View style={styles.metricCard}>
             <Text style={styles.metricLabel}>Total expenses</Text>
-            <Text style={[styles.metricValue, { color: colors.expense }]}>{formatZAR(data.totalExpenses)}</Text>
+            <Text style={[styles.metricValue, { color: colors.expense }]}>{formatZAR(data.totalExpenses, data.currency)}</Text>
           </View>
           <View style={styles.metricCard}>
             <Text style={styles.metricLabel}>{data.isProfit ? 'Net profit' : 'Net loss'}</Text>
             <Text style={[styles.metricValue, { color: data.isProfit ? colors.income : colors.expense }]}>
-              {data.isProfit ? '+' : '-'}{formatZAR(Math.abs(data.net))}
+              {data.isProfit ? '+' : '-'}{formatZAR(Math.abs(data.net), data.currency)}
             </Text>
           </View>
           <View style={[styles.metricCard, styles.lastMetricCard]}>
@@ -426,10 +427,10 @@ export function FinancialReportPDF({ data }: { data: ReportData }) {
               return (
                 <View key={month.key} style={styles.summaryRow}>
                   <Text style={[styles.tableText, styles.monthColumn]}>{month.label}</Text>
-                  <Text style={[styles.tableAmount, styles.amountColumn, { color: colors.income }]}>{formatZAR(month.income)}</Text>
-                  <Text style={[styles.tableAmount, styles.amountColumn, { color: colors.expense }]}>{formatZAR(month.expenses)}</Text>
+                  <Text style={[styles.tableAmount, styles.amountColumn, { color: colors.income }]}>{formatZAR(month.income, data.currency)}</Text>
+                  <Text style={[styles.tableAmount, styles.amountColumn, { color: colors.expense }]}>{formatZAR(month.expenses, data.currency)}</Text>
                   <Text style={[styles.tableAmount, styles.amountColumn, { color: net >= 0 ? colors.income : colors.expense }]}>
-                    {net >= 0 ? '+' : '-'}{formatZAR(Math.abs(net))}
+                    {net >= 0 ? '+' : '-'}{formatZAR(Math.abs(net), data.currency)}
                   </Text>
                   <Text style={[styles.tableMuted, styles.transactionColumn]}>{month.transactions.length}</Text>
                 </View>
@@ -437,10 +438,10 @@ export function FinancialReportPDF({ data }: { data: ReportData }) {
             })}
             <View style={[styles.summaryRow, styles.summaryTotalRow]}>
               <Text style={[styles.tableText, styles.monthColumn, { fontWeight: 'bold' }]}>Total for period</Text>
-              <Text style={[styles.tableAmount, styles.amountColumn, { color: colors.income }]}>{formatZAR(data.totalIncome)}</Text>
-              <Text style={[styles.tableAmount, styles.amountColumn, { color: colors.expense }]}>{formatZAR(data.totalExpenses)}</Text>
+              <Text style={[styles.tableAmount, styles.amountColumn, { color: colors.income }]}>{formatZAR(data.totalIncome, data.currency)}</Text>
+              <Text style={[styles.tableAmount, styles.amountColumn, { color: colors.expense }]}>{formatZAR(data.totalExpenses, data.currency)}</Text>
               <Text style={[styles.tableAmount, styles.amountColumn, { color: data.net >= 0 ? colors.income : colors.expense }]}>
-                {data.net >= 0 ? '+' : '-'}{formatZAR(Math.abs(data.net))}
+                {data.net >= 0 ? '+' : '-'}{formatZAR(Math.abs(data.net), data.currency)}
               </Text>
               <Text style={[styles.tableMuted, styles.transactionColumn]}>{allTransactions.length}</Text>
             </View>
@@ -456,7 +457,7 @@ export function FinancialReportPDF({ data }: { data: ReportData }) {
                 <View style={styles.monthHeader}>
                   <Text style={styles.monthTitle}>{month.label}</Text>
                   <Text style={[styles.monthNet, { color: net >= 0 ? colors.income : colors.expense }]}>
-                    Net {net >= 0 ? '+' : '-'}{formatZAR(Math.abs(net))}
+                    Net {net >= 0 ? '+' : '-'}{formatZAR(Math.abs(net), data.currency)}
                   </Text>
                 </View>
                 {month.transactions.length === 0 ? (
@@ -482,13 +483,13 @@ export function FinancialReportPDF({ data }: { data: ReportData }) {
                           {transaction.type === 'income' ? 'Credit' : 'Debit'}
                         </Text>
                         <Text style={[styles.detailAmount, { color: transaction.type === 'income' ? colors.income : colors.expense }]}>
-                          {transaction.type === 'income' ? '+' : '-'}{formatZAR(transaction.amount)}
+                          {transaction.type === 'income' ? '+' : '-'}{formatZAR(transaction.amount, data.currency)}
                         </Text>
                       </View>
                     ))}
                     <View style={styles.monthFooter}>
-                      <Text style={styles.monthFooterText}>Income {formatZAR(month.income)} | Expenses {formatZAR(month.expenses)}</Text>
-                      <Text style={styles.monthFooterText}>Net {net >= 0 ? '+' : '-'}{formatZAR(Math.abs(net))}</Text>
+                      <Text style={styles.monthFooterText}>Income {formatZAR(month.income, data.currency)} | Expenses {formatZAR(month.expenses, data.currency)}</Text>
+                      <Text style={styles.monthFooterText}>Net {net >= 0 ? '+' : '-'}{formatZAR(Math.abs(net), data.currency)}</Text>
                     </View>
                   </>
                 )}

@@ -25,6 +25,7 @@ import {
 } from '@/components/ui/select'
 import { createClient } from '@/lib/supabase/client'
 import { useFarm } from '@/lib/farm-context'
+import { formatZAR } from '@/lib/utils'
 import Link from 'next/link'
 
 type LivestockStatus = 'active' | 'sold' | 'deceased' | 'culled'
@@ -787,7 +788,7 @@ export default function LivestockPage() {
                       </div>
                       <div className="flex items-center gap-4">
                         {animal.purchase_price > 0 && (
-                          <span className="text-sm font-medium text-gray-500">R{animal.purchase_price.toFixed(0)}</span>
+                          <span className="text-sm font-medium text-gray-500">{formatZAR(animal.purchase_price, currentFarm?.currency)}</span>
                         )}
                         <button
                           onClick={() => handleDeleteAnimal(animal.id)}

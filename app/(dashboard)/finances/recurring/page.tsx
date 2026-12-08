@@ -484,7 +484,7 @@ export default function RecurringTransactionsPage() {
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <div className="space-y-2">
-                    <Label>Amount (ZAR)</Label>
+                    <Label>Amount ({currentFarm?.currency || 'ZAR'})</Label>
                     <Input
                       type="number"
                       placeholder="0.00"
@@ -662,7 +662,7 @@ export default function RecurringTransactionsPage() {
                       <div className="flex items-center gap-4 text-sm flex-wrap">
                         <span className="text-gray-500">Category: <span className="font-medium text-gray-700">{t.category}</span></span>
                         <span className="text-gray-500">Amount: <span className={`font-medium ${t.type === 'income' ? 'text-green-600' : 'text-red-500'}`}>
-                          {t.type === 'income' ? '+' : '-'}R{t.amount.toFixed(2)}
+                          {t.type === 'income' ? '+' : '-'}{formatZAR(t.amount, currentFarm?.currency)}
                         </span></span>
                         <span className="text-gray-500">Frequency: <span className="font-medium text-gray-700">{t.frequency}</span></span>
                         <span className="text-gray-500">Next: <span className="font-medium text-gray-700">{t.next_date}</span></span>

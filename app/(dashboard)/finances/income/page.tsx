@@ -47,6 +47,7 @@ type Income = {
   category: string
   description: string | null
   amount: number
+  currency: string
   date: string
   buyer_name: string | null
   created_at: string | null
@@ -214,6 +215,7 @@ export default function IncomePage() {
           ...incomePayload,
           id: incomeId,
           amount: Number(incomePayload.amount),
+          currency: incomePayload.currency || currentFarm.currency || 'ZAR',
           date: incomePayload.date ?? new Date().toISOString().split('T')[0],
           buyer_name: incomePayload.buyer_name ?? null,
           created_at: createdAt,
@@ -391,7 +393,7 @@ export default function IncomePage() {
           </div>
           <p className="text-gray-500 text-sm mt-1">
             Total:{' '}
-            <span className="font-semibold text-green-600">R{total.toFixed(2)}</span>
+            <span className="font-semibold text-green-600">{formatCurrency(total, currentFarm.currency || 'ZAR')}</span>
           </p>
         </div>
 
@@ -435,7 +437,7 @@ export default function IncomePage() {
                 />
               </div>
               <div className="space-y-2">
-                <Label>Amount (ZAR)</Label>
+                <Label>Amount ({currentFarm.currency || 'ZAR'})</Label>
                 <Input
                   type="number"
                   placeholder="0.00"
@@ -509,7 +511,7 @@ export default function IncomePage() {
                   </div>
                   <div className="flex items-center gap-4">
                     <span className="text-sm font-semibold text-green-600">
-                      +R{Number(income.amount).toFixed(2)}
+                      +{formatCurrency(Number(income.amount), income.currency || currentFarm.currency || 'ZAR')}
                     </span>
                     <button
                       onClick={() => handleDelete(income.id)}

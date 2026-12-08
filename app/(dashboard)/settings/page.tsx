@@ -32,6 +32,39 @@ import { useFarm } from '@/lib/farm-context'
 import { usePlanRestrictions } from '@/lib/use-plan-restrictions'
 import TeamPage from './team/page'
 
+const LANGUAGE_LABELS: Record<string, string> = {
+  en: 'English',
+  af: 'Afrikaans',
+  zu: 'Zulu',
+  xh: 'Xhosa',
+  st: 'Sesotho',
+  ts: 'Tsonga',
+}
+
+const PROVINCE_LABELS: Record<string, string> = {
+  gauteng: 'Gauteng',
+  limpopo: 'Limpopo',
+  mpumalanga: 'Mpumalanga',
+  north_west: 'North West',
+  free_state: 'Free State',
+  kwazulu_natal: 'KwaZulu-Natal',
+  eastern_cape: 'Eastern Cape',
+  western_cape: 'Western Cape',
+  northern_cape: 'Northern Cape',
+  other: 'Other Country',
+}
+
+const FARM_TYPE_LABELS: Record<string, string> = {
+  crop: 'Crop Farming',
+  livestock: 'Livestock',
+  mixed: 'Mixed Farming',
+  horticulture: 'Horticulture',
+  aquaculture: 'Aquaculture',
+  poultry: 'Poultry',
+  dairy: 'Dairy',
+  vineyard: 'Vineyard',
+}
+
 export default function SettingsPage() {
   // ===== AUTH STATE =====
   const [user, setUser] = useState<any>(null)
@@ -555,7 +588,7 @@ export default function SettingsPage() {
                   </Label>
                   <Select value={language} onValueChange={(val) => setLanguage(val || 'en')}>
                     <SelectTrigger className="border-gray-200">
-                      <SelectValue />
+                      <SelectValue>{LANGUAGE_LABELS[language] || 'English'}</SelectValue>
                     </SelectTrigger>
                     <SelectContent>
                       <SelectItem value="en">English</SelectItem>
@@ -613,7 +646,7 @@ export default function SettingsPage() {
                   </Label>
                   <Select value={province} onValueChange={(val) => setProvince(val || '')}>
                     <SelectTrigger className="border-gray-200">
-                      <SelectValue placeholder="Select province..." />
+                      <SelectValue>{PROVINCE_LABELS[province] || 'Select province...'}</SelectValue>
                     </SelectTrigger>
                     <SelectContent>
                       <SelectItem value="gauteng">Gauteng</SelectItem>
@@ -636,7 +669,7 @@ export default function SettingsPage() {
                   </Label>
                   <Select value={farmType} onValueChange={(val) => setFarmType(val || '')}>
                     <SelectTrigger className="border-gray-200">
-                      <SelectValue placeholder="Select type..." />
+                      <SelectValue>{FARM_TYPE_LABELS[farmType] || 'Select type...'}</SelectValue>
                     </SelectTrigger>
                     <SelectContent>
                       <SelectItem value="crop">Crop Farming</SelectItem>

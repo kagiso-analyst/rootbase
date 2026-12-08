@@ -20,7 +20,7 @@ import {
   SA_CITIES, type WeatherData, searchCity
 } from '@/lib/weather'
 import { useFarm } from '@/lib/farm-context'
-import { cn, getSeasonalGreeting } from '@/lib/utils'
+import { cn } from '@/lib/utils'
 import { createClient } from '@/lib/supabase/client'
 import Link from 'next/link'
 import { checkWeatherAlerts } from '@/lib/weather-alerts'
@@ -94,7 +94,6 @@ export default function WeatherPage() {
   const [lastUpdated, setLastUpdated] = useState<Date | null>(null)
   const [customSearch, setCustomSearch] = useState('')
   const [isRefreshing, setIsRefreshing] = useState(false)
-  const [greeting, setGreeting] = useState('')
   
   // ===== ALERT STATE =====
   const [alerts, setAlerts] = useState<any[]>([])
@@ -110,12 +109,6 @@ export default function WeatherPage() {
       try {
         const { data: { user } } = await supabase.auth.getUser()
         setUser(user)
-        if (user) {
-          const seasonal = getSeasonalGreeting(
-            user.user_metadata?.full_name?.split(' ')[0] || 'Farmer'
-          )
-          setGreeting(seasonal.greeting)
-        }
       } catch (err) {
         console.error('Auth check error:', err)
         setError('Failed to authenticate. Please refresh the page.')

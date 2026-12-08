@@ -478,7 +478,7 @@ export default function AnalyticsPage() {
                     <div key={category} className="group">
                       <div className="flex flex-col gap-0.5 text-xs mb-1 sm:flex-row sm:justify-between">
                         <span className="min-w-0 break-words text-gray-600 font-medium">{category}</span>
-                        <span className="shrink-0 font-medium text-green-600 sm:text-right">R{amount.toFixed(0)} ({pct}%)</span>
+                        <span className="shrink-0 font-medium text-green-600 sm:text-right">{formatZAR(amount, currentFarm?.currency)} ({pct}%)</span>
                       </div>
                       <div className="w-full bg-gray-100 rounded-full h-1.5 overflow-hidden">
                         <div 
@@ -514,7 +514,7 @@ export default function AnalyticsPage() {
                     <div key={category} className="group">
                       <div className="flex flex-col gap-0.5 text-xs mb-1 sm:flex-row sm:justify-between">
                         <span className="min-w-0 break-words text-gray-600 font-medium">{category}</span>
-                        <span className="shrink-0 font-medium text-red-500 sm:text-right">R{amount.toFixed(0)} ({pct}%)</span>
+                        <span className="shrink-0 font-medium text-red-500 sm:text-right">{formatZAR(amount, currentFarm?.currency)} ({pct}%)</span>
                       </div>
                       <div className="w-full bg-gray-100 rounded-full h-1.5 overflow-hidden">
                         <div 
@@ -575,13 +575,13 @@ export default function AnalyticsPage() {
             {expensesByCategory.length > 0 && (
               <p className="text-sm text-gray-500">
                 💡 Top expense category: <span className="font-medium">{expensesByCategory[0]?.category}</span> 
-                {' '}(R{expensesByCategory[0]?.amount.toFixed(0)})
+                {' '}({formatZAR(expensesByCategory[0]?.amount || 0, currentFarm?.currency)})
               </p>
             )}
             {incomeByCategory.length > 0 && (
               <p className="text-sm text-gray-500">
                 📈 Top income source: <span className="font-medium">{incomeByCategory[0]?.category}</span> 
-                {' '}(R{incomeByCategory[0]?.amount.toFixed(0)})
+                {' '}({formatZAR(incomeByCategory[0]?.amount || 0, currentFarm?.currency)})
               </p>
             )}
           </div>

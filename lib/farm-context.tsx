@@ -218,17 +218,18 @@ export function FarmProvider({ children }: { children: ReactNode }) {
 
       const isFirstFarm = farms.length === 0
 
-      const { data, error: insertError } = await supabase
-        .from('farms')
-        .insert([{ 
-          ...farmData, 
-          user_id: user.id, 
-          is_active: isFirstFarm 
-        }])
-        .select()
-        .single()
+      const response = await fetch('/api/farms', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(farmData),
+      })
+      const result = await response.json().catch(() => null) as { farm?: Farm; error?: string } | null
 
-      if (insertError) throw new Error('Failed to add farm: ' + insertError.message)
+      if (!response.ok || !result?.farm) {
+        throw new Error(result?.error || 'Failed to add farm')
+      }
+
+      const data = result.farm
 
       if (data) {
         setFarms(prev => [...prev, data])

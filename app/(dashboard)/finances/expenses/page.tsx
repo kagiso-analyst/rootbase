@@ -174,8 +174,16 @@ export default function ExpensesPage() {
     return () => { supabase.removeChannel(channel) }
   }, [fetchExpenses, supabase, user])
 
-  const total = expenses.reduce((sum, e) => sum + Number(e.amount), 0)
   const farmNames = new Map(farms.map((farm) => [farm.id, farm.name]))
+  const farmCurrencies = new Map(farms.map((farm) => [farm.id, farm.currency || 'ZAR']))
+  const totalsByCurrency = expenses.reduce((totals, expense) => {
+    const currency = expense.currency || farmCurrencies.get(expense.farm_id || '') || currentFarm?.currency || 'ZAR'
+    totals.set(currency, (totals.get(currency) || 0) + Number(expense.amount))
+    return totals
+  }, new Map<string, number>())
+  const totalLabel = totalsByCurrency.size > 0
+    ? [...totalsByCurrency].map(([currency, value]) => formatCurrency(value, currency)).join(' · ')
+    : formatCurrency(0, currentFarm?.currency || 'ZAR')
 
   // ===== ADD EXPENSE =====
   async function handleAdd() {
@@ -440,7 +448,7 @@ export default function ExpensesPage() {
           </div>
           <p className="text-gray-500 text-sm mt-1">
             Total:{' '}
-            <span className="font-semibold text-red-500">R{total.toFixed(2)}</span>
+            <span className="font-semibold text-red-500">{totalLabel}</span>
           </p>
         </div>
 
@@ -485,7 +493,7 @@ export default function ExpensesPage() {
                 />
               </div>
               <div className="space-y-2">
-                <Label>Amount (ZAR)</Label>
+                <Label>Amount ({currentFarm?.currency || 'ZAR'})</Label>
                 <Input
                   type="number"
                   placeholder="0.00"
@@ -559,7 +567,7 @@ export default function ExpensesPage() {
                   </div>
                   <div className="flex items-center gap-4">
                     <span className="text-sm font-semibold text-red-500">
-                      −R{Number(expense.amount).toFixed(2)}
+                      −{formatCurrency(Number(expense.amount), expense.currency || farmCurrencies.get(expense.farm_id || '') || currentFarm?.currency || 'ZAR')}
                     </span>
                     <button
                       onClick={() => handleDelete(expense.id)}

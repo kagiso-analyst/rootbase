@@ -147,7 +147,7 @@ The production build requires valid environment configuration. Diagnostic pages 
 - Rotate all provider credentials before deployment and store them in the hosting provider's secret manager.
 - The automated suite currently covers deterministic PayFast and rate-limit helper behavior. Supabase RLS and payment endpoint tests require a separate test project and must never run against production.
 
-Local Supabase state, generated build files, environment files, and existing migration files are excluded by `.gitignore` in this workspace. The farm-currency migration is explicitly included; continue to version any additional migrations required for deployment.
+Local Supabase state, generated build files, environment files, and existing migration files are excluded by `.gitignore` in this workspace. The farm-currency and profile-role migrations are explicitly included; continue to version any additional migrations required for deployment.
 
 ## 🛠️ Tech Stack
 

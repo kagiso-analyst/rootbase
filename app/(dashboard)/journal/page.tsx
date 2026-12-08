@@ -8,7 +8,7 @@ import {
 } from 'lucide-react'
 import { createClient } from '@/lib/supabase/client'
 import { useFarm } from '@/lib/farm-context'
-import { cn, getSeasonalGreeting } from '@/lib/utils'
+import { cn } from '@/lib/utils'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
@@ -118,7 +118,6 @@ export default function JournalPage() {
   const [user, setUser] = useState<any>(null)
   const [authChecked, setAuthChecked] = useState(false)
   const [isRefreshing, setIsRefreshing] = useState(false)
-  const [greeting, setGreeting] = useState('')
 
   const { currentFarm, loading: farmLoading } = useFarm()
   const supabase = createClient()
@@ -142,12 +141,6 @@ export default function JournalPage() {
       try {
         const { data: { user } } = await supabase.auth.getUser()
         setUser(user)
-        if (user) {
-          const seasonal = getSeasonalGreeting(
-            user.user_metadata?.full_name?.split(' ')[0] || 'Farmer'
-          )
-          setGreeting(seasonal.greeting)
-        }
       } catch (err) {
         console.error('Auth check error:', err)
         setError('Failed to authenticate. Please refresh the page.')
@@ -414,10 +407,7 @@ export default function JournalPage() {
               📖 {currentFarm.name}
             </Badge>
           </div>
-          <p className="text-gray-500 text-sm mt-1 flex items-center gap-2">
-            <span>{greeting || 'Record your farm observations'}</span>
-            <span className="text-base">{getSeasonalGreeting(user?.user_metadata?.full_name?.split(' ')[0] || 'Farmer').emoji}</span>
-          </p>
+          <p className="text-gray-500 text-sm mt-1">Record field observations, work completed, and decisions.</p>
         </div>
         <div className="flex items-center gap-2">
           <Button

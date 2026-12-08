@@ -2,7 +2,7 @@
 
 'use client'
 
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
 import {
@@ -28,12 +28,12 @@ import {
   Leaf,
   Target,
   LifeBuoy,
-  CircleDot,
   ChevronRight,
   Clock,
   Sparkles,
   Users,
 } from 'lucide-react'
+import { createClient } from '@/lib/supabase/client'
 import { useFarm } from '@/lib/farm-context'
 import { cn } from '@/lib/utils'
 import { Logo } from '@/components/ui/Logo'
@@ -196,11 +196,33 @@ const navigation: NavSection[] = [
 
 export default function Sidebar() {
   const [mobileOpen, setMobileOpen] = useState(false)
+  const [isSupportAdmin, setIsSupportAdmin] = useState(false)
   const pathname = usePathname()
   const { currentFarm } = useFarm()
   
   // 👇 USE REAL NOTIFICATIONS
   const { count: notificationCount } = useNotifications(currentFarm?.id || null)
+
+  useEffect(() => {
+    let active = true
+    const supabase = createClient()
+
+    async function checkSupportRole() {
+      const { data: { user } } = await supabase.auth.getUser()
+      if (!user) return
+
+      const { data: profile } = await supabase
+        .from('profiles')
+        .select('role')
+        .eq('user_id', user.id)
+        .maybeSingle()
+
+      if (active) setIsSupportAdmin(profile?.role === 'admin')
+    }
+
+    checkSupportRole().catch((error) => console.error('Failed to check support role:', error))
+    return () => { active = false }
+  }, [])
 
   // Get the actual farm name from context
   const farmName = currentFarm?.name || 'No Farm Selected'
@@ -284,6 +306,7 @@ export default function Sidebar() {
               </p>
               <div className="space-y-1">
                 {section.items.map((item) => {
+                  if (item.href === '/support/admin' && !isSupportAdmin) return null
                   const isActive = pathname === item.href || pathname?.startsWith(item.href + '/')
                   const Icon = item.icon
 
@@ -331,10 +354,6 @@ export default function Sidebar() {
         <div className="flex items-center justify-between">
           <p className="text-xs text-[#52B788]/50">© 2026 RootBase</p>
           <span className="text-xs text-[#52B788]/40">v1.0</span>
-        </div>
-        <div className="mt-1.5 flex items-center gap-1.5">
-          <CircleDot size={10} className="text-green-400 animate-pulse" />
-          <span className="text-[10px] text-[#52B788]/40">All systems ready</span>
         </div>
       </div>
     </>

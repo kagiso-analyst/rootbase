@@ -29,11 +29,10 @@ export async function getNotificationCount(farmId: string, userId: string): Prom
       // Low stock items
       supabase
         .from('inventory_items')
-        .select('id', { count: 'exact' })
+        .select('current_quantity, reorder_level')
         .eq('user_id', userId)
         .eq('farm_id', farmId)
-        .gt('reorder_level', 0)
-        .lte('current_quantity', 'reorder_level'),
+        .gt('reorder_level', 0),
       
       // Expiring documents
       supabase
@@ -53,9 +52,15 @@ export async function getNotificationCount(farmId: string, userId: string): Prom
         .eq('is_read', false),
     ])
 
-    const total = (overdueResult.count || 0) + 
-                  (lowStockResult.count || 0) + 
-                  (docResult.count || 0) + 
+    const lowStockCount = lowStockResult.error
+      ? 0
+      : (lowStockResult.data || []).filter((item) =>
+          Number(item.current_quantity) <= Number(item.reorder_level),
+        ).length
+
+    const total = (overdueResult.count || 0) +
+                  lowStockCount +
+                  (docResult.count || 0) +
                   (alertResult.count || 0)
     
     return total

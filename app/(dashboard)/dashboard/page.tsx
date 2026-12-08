@@ -15,7 +15,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Badge } from '@/components/ui/badge'
 import { createClient } from '@/lib/supabase/client'
 import { useFarm } from '@/lib/farm-context'
-import { getSeasonalGreeting, formatZAR, cn } from '@/lib/utils'
+import { formatZAR, cn } from '@/lib/utils'
 import Link from 'next/link'
 import { fetchWeather, getWeatherEmoji, type WeatherData } from '@/lib/weather'
 import { Button } from '@/components/ui/button'
@@ -120,9 +120,6 @@ export default function DashboardPage() {
   const [recentTransactions, setRecentTransactions] = useState<Transaction[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
-  const [userName, setUserName] = useState('')
-  const [greeting, setGreeting] = useState('')
-  const [userPlan, setUserPlan] = useState('free')
   const [prevIncome, setPrevIncome] = useState(0)
   const [prevExpenses, setPrevExpenses] = useState(0)
 
@@ -133,20 +130,6 @@ export default function DashboardPage() {
         const { data: { user } } = await supabase.auth.getUser()
         setUser(user)
         if (user) {
-          const displayName = user.user_metadata?.full_name?.trim() || user.email?.split('@')[0] || 'Farmer'
-          setUserName(displayName)
-          const seasonal = getSeasonalGreeting(displayName)
-          setGreeting(seasonal.greeting)
-          
-          // Get user plan
-          const { data: profile } = await supabase
-            .from('profiles')
-            .select('plan')
-            .eq('user_id', user.id)
-            .maybeSingle()
-          if (profile) {
-            setUserPlan(profile.plan || 'free')
-          }
         }
       } catch (err) {
         console.error('Auth check error:', err)
@@ -398,18 +381,6 @@ export default function DashboardPage() {
   const prevNet = prevIncome - prevExpenses
   const netGrowth = prevNet !== 0 ? ((net - prevNet) / Math.abs(prevNet)) * 100 : 0
 
-  function getPlanBadge(plan: string) {
-    const badges: Record<string, { label: string; color: string }> = {
-      free: { label: 'Free Plan', color: 'bg-gray-100 text-gray-600' },
-      starter: { label: 'Starter', color: 'bg-blue-100 text-blue-700' },
-      pro: { label: 'Pro', color: 'bg-purple-100 text-purple-700' },
-      business: { label: 'Business', color: 'bg-amber-100 text-amber-700' },
-    }
-    return badges[plan] || badges.free
-  }
-
-  const planBadge = getPlanBadge(userPlan)
-
   // ===== LOADING STATE =====
   if (!authChecked || farmLoading || loading) {
     return (
@@ -514,17 +485,8 @@ export default function DashboardPage() {
           <Badge className="bg-[#D8F3DC] text-[#2D6A4F] text-xs font-medium">
             {currentFarm.name}
           </Badge>
-          <Badge className={cn(
-            "text-xs font-medium",
-            planBadge.color
-          )}>
-            {planBadge.label}
-          </Badge>
         </div>
-        <p className="text-gray-500 text-sm mt-1 flex items-center gap-2">
-          <span>{greeting || 'Good morning'}</span>
-        </p>
-        <p className="text-sm text-gray-400">Here's what's happening on your farm today.</p>
+        <p className="text-sm text-gray-500 mt-1">Here's what's happening on your farm today.</p>
       </div>
 
       {/* KPI Cards - With trend percentages */}
@@ -539,7 +501,11 @@ export default function DashboardPage() {
             </div>
             <p className="text-2xl font-bold text-green-600">{formatZAR(income, currentFarm?.currency)}</p>
             <p className="text-xs text-gray-400 mt-1">
-              This month {incomeGrowth >= 0 ? '↑' : '↓'} {Math.abs(incomeGrowth).toFixed(1)}% vs last month
+              {income === 0 && prevIncome === 0
+                ? 'No income history yet'
+                : prevIncome === 0
+                  ? 'Income recorded this month'
+                  : `This month ${incomeGrowth >= 0 ? '↑' : '↓'} ${Math.abs(incomeGrowth).toFixed(1)}% vs last month`}
             </p>
           </CardContent>
         </Card>
@@ -554,7 +520,11 @@ export default function DashboardPage() {
             </div>
             <p className="text-2xl font-bold text-red-500">{formatZAR(expenses, currentFarm?.currency)}</p>
             <p className="text-xs text-gray-400 mt-1">
-              This month {expenseGrowth >= 0 ? '↑' : '↓'} {Math.abs(expenseGrowth).toFixed(1)}% vs last month
+              {expenses === 0 && prevExpenses === 0
+                ? 'No expense history yet'
+                : prevExpenses === 0
+                  ? 'Expenses recorded this month'
+                  : `This month ${expenseGrowth >= 0 ? '↑' : '↓'} ${Math.abs(expenseGrowth).toFixed(1)}% vs last month`}
             </p>
           </CardContent>
         </Card>
@@ -562,16 +532,20 @@ export default function DashboardPage() {
         <Card className={`shadow-sm border-0 bg-white hover:shadow-md transition-shadow`}>
           <CardContent className="pt-4 pb-4">
             <div className="flex items-center justify-between mb-1">
-              <p className="text-sm font-medium text-gray-500">Net {isProfit ? 'Profit' : 'Loss'}</p>
+                <p className="text-sm font-medium text-gray-500">{net === 0 ? 'Net Result' : `Net ${isProfit ? 'Profit' : 'Loss'}`}</p>
               <div className={`w-8 h-8 rounded-full ${isProfit ? 'bg-[#D8F3DC]' : 'bg-red-100'} flex items-center justify-center`}>
                 <DollarSign size={16} className={isProfit ? 'text-[#2D6A4F]' : 'text-red-500'} />
               </div>
             </div>
             <p className={`text-2xl font-bold ${isProfit ? 'text-[#2D6A4F]' : 'text-red-500'}`}>
-                {isProfit ? '+' : '-'}{formatZAR(Math.abs(net), currentFarm?.currency)}
+                {net > 0 ? '+' : net < 0 ? '-' : ''}{formatZAR(Math.abs(net), currentFarm?.currency)}
             </p>
             <p className="text-xs text-gray-400 mt-1">
-              This month {netGrowth >= 0 ? '↑' : '↓'} {Math.abs(netGrowth).toFixed(1)}% vs last month
+              {net === 0 && prevNet === 0
+                ? 'No financial history yet'
+                : prevNet === 0
+                  ? 'First net result this month'
+                  : `This month ${netGrowth >= 0 ? '↑' : '↓'} ${Math.abs(netGrowth).toFixed(1)}% vs last month`}
             </p>
           </CardContent>
         </Card>
@@ -684,19 +658,25 @@ export default function DashboardPage() {
             </CardTitle>
           </CardHeader>
           <CardContent>
-            <ResponsiveContainer width="100%" height={240}>
-              <BarChart data={monthlyData}>
-                <CartesianGrid strokeDasharray="3 3" stroke="#F3F4F6" />
-                <XAxis dataKey="date" tick={{ fontSize: 11, fill: '#6B7280' }} />
-                <YAxis tick={{ fontSize: 11, fill: '#6B7280' }} tickFormatter={v => formatZAR(Number(v), currentFarm?.currency)} />
-                <Tooltip
-                  formatter={(v) => [formatZAR(Number(v), currentFarm?.currency), '']}
-                  contentStyle={{ borderRadius: '8px', border: '1px solid #E5E7EB' }}
-                />
-                <Bar dataKey="income" name="Income" fill="#52B788" radius={[4, 4, 0, 0]} />
-                <Bar dataKey="expenses" name="Expenses" fill="#F87171" radius={[4, 4, 0, 0]} />
-              </BarChart>
-            </ResponsiveContainer>
+            {monthlyData.some((day) => day.income > 0 || day.expenses > 0) ? (
+              <ResponsiveContainer width="100%" height={240}>
+                <BarChart data={monthlyData}>
+                  <CartesianGrid strokeDasharray="3 3" stroke="#F3F4F6" />
+                  <XAxis dataKey="date" tick={{ fontSize: 11, fill: '#6B7280' }} />
+                  <YAxis tick={{ fontSize: 11, fill: '#6B7280' }} tickFormatter={v => formatZAR(Number(v), currentFarm?.currency)} />
+                  <Tooltip
+                    formatter={(v) => [formatZAR(Number(v), currentFarm?.currency), '']}
+                    contentStyle={{ borderRadius: '8px', border: '1px solid #E5E7EB' }}
+                  />
+                  <Bar dataKey="income" name="Income" fill="#52B788" radius={[4, 4, 0, 0]} />
+                  <Bar dataKey="expenses" name="Expenses" fill="#F87171" radius={[4, 4, 0, 0]} />
+                </BarChart>
+              </ResponsiveContainer>
+            ) : (
+              <div className="flex h-[240px] items-center justify-center text-sm text-gray-400">
+                No income or expenses in the last 7 days
+              </div>
+            )}
           </CardContent>
         </Card>
 
@@ -735,7 +715,7 @@ export default function DashboardPage() {
                     </PieChart>
                   </ResponsiveContainer>
                   <div className="absolute inset-0 flex items-center justify-center flex-col pointer-events-none">
-                    <p className="text-xl font-bold text-[#1B4332]">R{expenses.toFixed(0)}</p>
+                    <p className="text-xl font-bold text-[#1B4332]">{formatZAR(expenses, currentFarm?.currency)}</p>
                     <p className="text-[10px] text-gray-400">Total</p>
                   </div>
                 </div>
@@ -794,7 +774,7 @@ export default function DashboardPage() {
                       </div>
                     </div>
                     <span className={`text-sm font-semibold ${t.type === 'income' ? 'text-green-600' : 'text-red-500'}`}>
-                      {t.type === 'income' ? '+' : '-'}R{Number(t.amount).toFixed(2)}
+                      {t.type === 'income' ? '+' : '-'}{formatZAR(Number(t.amount), currentFarm?.currency)}
                     </span>
                   </div>
                 )

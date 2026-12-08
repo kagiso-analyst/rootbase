@@ -29,6 +29,7 @@ import {
 } from '@/components/ui/select'
 import { createClient } from '@/lib/supabase/client'
 import { useFarm } from '@/lib/farm-context'
+import { formatZAR } from '@/lib/utils'
 import { getOfflineCacheKey, readCachedRecords, writeCachedRecords } from '@/lib/offline-queue'
 import Link from 'next/link'
 import { useParams } from 'next/navigation'
@@ -439,7 +440,7 @@ export default function InventoryDetailPage() {
               {item.unit_cost > 0 && (
                 <span className="flex items-center gap-1">
                   <DollarSign size={14} className="text-gray-400" />
-                  R{item.unit_cost.toFixed(2)} / {item.unit}
+                  {formatZAR(item.unit_cost, currentFarm?.currency)} / {item.unit}
                 </span>
               )}
               {item.expiry_date && (

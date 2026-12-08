@@ -26,6 +26,7 @@ import {
 import { Button } from '@/components/ui/button'
 import { Logo } from '@/components/ui/Logo'
 import { getSeasonalGreeting, cn } from '@/lib/utils'
+import { usePlanRestrictions } from '@/lib/use-plan-restrictions'
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -43,7 +44,6 @@ export default function TopBar() {
   const [userEmail, setUserEmail] = useState('')
   const [userName, setUserName] = useState('')
   const [avatarUrl, setAvatarUrl] = useState('')
-  const [userPlan, setUserPlan] = useState('free')
   const [notificationCount, setNotificationCount] = useState(0)
   const [notificationDetails, setNotificationDetails] = useState({
     overdue: 0,
@@ -58,6 +58,7 @@ export default function TopBar() {
   const [farmMenuOpen, setFarmMenuOpen] = useState(false)
   
   const { currentFarm, farms, switchFarm } = useFarm()
+  const { plan: userPlan } = usePlanRestrictions()
   const notificationInterval = useRef<NodeJS.Timeout | null>(null)
 
   // ===== FETCH USER DATA =====
@@ -76,13 +77,12 @@ export default function TopBar() {
 
       const { data: profile } = await supabase
         .from('profiles')
-        .select('avatar_url, plan')
+        .select('avatar_url')
         .eq('user_id', user.id)
         .maybeSingle()
 
       if (profile) {
         setAvatarUrl(profile.avatar_url || '')
-        setUserPlan(profile.plan || 'free')
       }
     } catch (err) {
       console.error('Fetch user data error:', err)
@@ -172,26 +172,23 @@ export default function TopBar() {
         }),
         
         // Count low stock items
-        safeCountQuery('inventory_items', {
-          user_id: user.id,
-          farm_id: currentFarm.id,
-        }).then(async (count) => {
-          // Only apply stock filter if we got a count
-          if (count > 0) {
-            const { count: filteredCount, error } = await supabase
-              .from('inventory_items')
-              .select('id', { count: 'exact', head: true })
-              .eq('user_id', user.id)
-              .eq('farm_id', currentFarm.id)
-              .gt('reorder_level', 0)
-              .lt('current_quantity', 'reorder_level')
-            
-            if (!error && filteredCount !== null) {
-              return filteredCount
-            }
+        (async () => {
+          const { data, error } = await supabase
+            .from('inventory_items')
+            .select('current_quantity, reorder_level')
+            .eq('user_id', user.id)
+            .eq('farm_id', currentFarm.id)
+            .gt('reorder_level', 0)
+
+          if (error) {
+            console.warn('Error checking low stock items:', error)
+            return 0
           }
-          return 0
-        }),
+
+          return (data || []).filter((item) =>
+            Number(item.current_quantity) <= Number(item.reorder_level),
+          ).length
+        })(),
         
         // Count expiring documents
         safeCountQuery('documents', {

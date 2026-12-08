@@ -6,6 +6,7 @@ import { useState, useEffect, useCallback } from 'react'
 import { Plus, Wrench, Trash2, AlertTriangle, Calendar, Sparkles, RefreshCw } from 'lucide-react'
 import { createClient } from '@/lib/supabase/client'
 import { useFarm } from '@/lib/farm-context'
+import { formatZAR } from '@/lib/utils'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
@@ -740,7 +741,7 @@ export default function EquipmentPage() {
         <Card className="shadow-sm border-0 bg-gradient-to-br from-blue-50 to-white">
           <CardContent className="pt-4 pb-4 text-center">
             <p className="text-2xl font-bold text-[#1B4332]">
-              R{isNaN(totalValue) ? '0' : totalValue.toLocaleString()}
+              {formatZAR(Number.isNaN(totalValue) ? 0 : totalValue, currentFarm?.currency)}
             </p>
             <p className="text-xs text-gray-400 mt-1">Total Value</p>
           </CardContent>
@@ -826,7 +827,7 @@ export default function EquipmentPage() {
                       <div className="flex items-center gap-4">
                         {equip.purchasePrice > 0 && (
                           <span className="text-sm text-gray-500">
-                            R{Number(equip.purchasePrice).toLocaleString()}
+                            {formatZAR(Number(equip.purchasePrice), currentFarm?.currency)}
                           </span>
                         )}
                         <button
@@ -872,7 +873,7 @@ export default function EquipmentPage() {
                       <div className="flex items-center gap-3">
                         {log.cost > 0 && (
                           <span className="text-sm font-medium text-red-500">
-                            R{log.cost.toFixed(0)}
+                            {formatZAR(log.cost, currentFarm?.currency)}
                           </span>
                         )}
                         <button
