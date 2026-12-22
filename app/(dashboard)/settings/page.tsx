@@ -337,6 +337,7 @@ export default function SettingsPage() {
 
       const existingFarmId = currentFarm && currentFarm.user_id === user.id ? currentFarm.id : existing?.id
       let error
+      let newlyCreatedFarmId: string | null = null
       if (existingFarmId) {
         if (existingFarmId === currentFarm?.id && currency !== (currentFarm.currency || 'ZAR')) {
           const [incomeResult, expenseResult, budgetResult, recurringResult] = await Promise.all([
@@ -368,7 +369,7 @@ export default function SettingsPage() {
           .eq('user_id', user.id)
         error = updateError
       } else {
-        const { error: insertError } = await supabase
+        const { data: newFarm, error: insertError } = await supabase
           .from('farms')
           .insert([{
             user_id: user.id,
@@ -379,12 +380,19 @@ export default function SettingsPage() {
             total_hectares: parseFloat(totalHectares) || 0,
             is_active: true,
           }])
+          .select('id')
+          .single()
         error = insertError
+        newlyCreatedFarmId = newFarm?.id ?? null
       }
 
       if (error) throw new Error('Failed to save farm: ' + error.message)
 
       setSaveMessage({ type: 'success', text: 'Farm settings saved successfully!' })
+
+      if (newlyCreatedFarmId) {
+        localStorage.setItem('currentFarmId', newlyCreatedFarmId)
+      }
       
       await refreshFarms()
       

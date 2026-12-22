@@ -216,8 +216,6 @@ export function FarmProvider({ children }: { children: ReactNode }) {
       const { data: { user } } = await supabase.auth.getUser()
       if (!user) throw new Error('You must be logged in to add a farm')
 
-      const isFirstFarm = farms.length === 0
-
       const response = await fetch('/api/farms', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -232,11 +230,13 @@ export function FarmProvider({ children }: { children: ReactNode }) {
       const data = result.farm
 
       if (data) {
-        setFarms(prev => [...prev, data])
-        if (isFirstFarm) {
-          setCurrentFarm(data)
-          localStorage.setItem('currentFarmId', data.id)
-        }
+        const activeFarm = { ...data, is_active: true }
+        setFarms(prev => [
+          ...prev.map(farm => ({ ...farm, is_active: false })),
+          activeFarm,
+        ])
+        setCurrentFarm(activeFarm)
+        localStorage.setItem('currentFarmId', data.id)
         return data
       }
       
@@ -246,7 +246,7 @@ export function FarmProvider({ children }: { children: ReactNode }) {
       setError(err instanceof Error ? err.message : 'Failed to add farm')
       return null
     }
-  }, [farms.length, supabase])
+  }, [supabase])
 
   // ===== UPDATE FARM =====
   const updateFarm = useCallback(async (farmId: string, farmData: Partial<Farm>) => {
