@@ -8,7 +8,7 @@ import {
   BarChart2, Calendar, ArrowUpRight, ArrowDownRight,
   Bell, Cloud, BookOpen, Package, Wrench, FileText, Plus,
   Sprout, PiggyBank, Truck, Users, ShoppingBag, Briefcase,
-  Droplets, Sun, Wind, Thermometer, Clock, AlertCircle,
+  Droplets, Sun, Wind, Thermometer, Clock, AlertCircle, Check,
   LayoutDashboard, Activity
 } from 'lucide-react'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
@@ -111,6 +111,8 @@ export default function DashboardPage() {
   const [income, setIncome] = useState(0)
   const [expenses, setExpenses] = useState(0)
   const [activeCrops, setActiveCrops] = useState(0)
+  const [hasCropHistory, setHasCropHistory] = useState(false)
+  const [hasExpenseHistory, setHasExpenseHistory] = useState(false)
   const [openTasks, setOpenTasks] = useState(0)
   const [tasks, setTasks] = useState<Task[]>([])
   const [entries, setEntries] = useState<JournalEntry[]>([])
@@ -162,6 +164,8 @@ export default function DashboardPage() {
         incomeRes,
         expensesRes,
         cropsRes,
+        cropHistoryRes,
+        expenseHistoryRes,
         tasksCountRes,
         tasksRes,
         journalRes,
@@ -193,6 +197,17 @@ export default function DashboardPage() {
           .eq('user_id', user.id)
           .eq('farm_id', currentFarm.id)
           .eq('status', 'active'),
+        // All-time crop and expense records for first-run setup progress
+        supabase
+          .from('crops')
+          .select('id', { count: 'exact', head: true })
+          .eq('user_id', user.id)
+          .eq('farm_id', currentFarm.id),
+        supabase
+          .from('expenses')
+          .select('id', { count: 'exact', head: true })
+          .eq('user_id', user.id)
+          .eq('farm_id', currentFarm.id),
         // Open tasks
         supabase
           .from('tasks')
@@ -254,6 +269,8 @@ export default function DashboardPage() {
       if (incomeRes.error) throw new Error('Failed to fetch income: ' + incomeRes.error.message)
       if (expensesRes.error) throw new Error('Failed to fetch expenses: ' + expensesRes.error.message)
       if (cropsRes.error) throw new Error('Failed to fetch crops: ' + cropsRes.error.message)
+      if (cropHistoryRes.error) throw new Error('Failed to check crop setup: ' + cropHistoryRes.error.message)
+      if (expenseHistoryRes.error) throw new Error('Failed to check expense setup: ' + expenseHistoryRes.error.message)
 
       const totalIncome = incomeRes.data?.reduce((sum, r) => sum + Number(r.amount), 0) || 0
       const totalExpenses = expensesRes.data?.reduce((sum, r) => sum + Number(r.amount), 0) || 0
@@ -265,6 +282,8 @@ export default function DashboardPage() {
       setPrevIncome(prevIncomeTotal)
       setPrevExpenses(prevExpensesTotal)
       setActiveCrops(cropsRes.count || 0)
+      setHasCropHistory((cropHistoryRes.count || 0) > 0)
+      setHasExpenseHistory((expenseHistoryRes.count || 0) > 0)
       setOpenTasks(tasksCountRes.count || 0)
       setTasks((tasksRes.data || []) as Task[])
       setEntries((journalRes.data || []) as JournalEntry[])
@@ -380,6 +399,12 @@ export default function DashboardPage() {
   const expenseGrowth = prevExpenses > 0 ? ((expenses - prevExpenses) / prevExpenses) * 100 : 0
   const prevNet = prevIncome - prevExpenses
   const netGrowth = prevNet !== 0 ? ((net - prevNet) / Math.abs(prevNet)) * 100 : 0
+  const setupSteps = [
+    { title: 'Add plot area', done: (currentFarm?.total_hectares || 0) > 0, href: '/settings' },
+    { title: 'Log first crop batch', done: hasCropHistory, href: '/crops' },
+    { title: 'Record an expense', done: hasExpenseHistory, href: '/finances/expenses' },
+  ]
+  const remainingSetupSteps = setupSteps.filter((step) => !step.done).length
 
   // ===== LOADING STATE =====
   if (!authChecked || farmLoading || loading) {
@@ -450,9 +475,6 @@ export default function DashboardPage() {
       <div className="space-y-6 px-4 sm:px-0">
         <div className="flex items-center gap-3 flex-wrap">
           <h1 className="text-2xl font-bold text-[#1B4332]">Farm Dashboard</h1>
-          <Badge className="bg-[#D8F3DC] text-[#2D6A4F] text-xs font-medium">
-            {currentFarm.name}
-          </Badge>
         </div>
         <Card className="shadow-sm border-red-200 bg-red-50">
           <CardContent className="py-4 px-6 flex items-center justify-between flex-wrap gap-2">
@@ -482,27 +504,59 @@ export default function DashboardPage() {
       <div>
         <div className="flex items-center gap-3 flex-wrap">
           <h1 className="text-2xl font-bold text-[#1B4332]">Farm Dashboard</h1>
-          <Badge className="bg-[#D8F3DC] text-[#2D6A4F] text-xs font-medium">
-            {currentFarm.name}
-          </Badge>
         </div>
-        <p className="text-sm text-gray-500 mt-1">Here's what's happening on your farm today.</p>
+        <p className="text-sm text-gray-500 mt-1">A clear view of this month&apos;s movement and what&apos;s next.</p>
       </div>
+
+      {remainingSetupSteps > 0 && (
+        <Card className="border border-slate-900/10 bg-[#FAFBF9] shadow-none">
+          <CardContent className="p-4">
+            <div className="mb-3 flex flex-wrap items-baseline justify-between gap-2">
+              <div>
+                <h2 className="text-sm font-semibold text-[#1B4332]">Get this plot set up</h2>
+                <p className="text-xs text-gray-500">A few useful basics, whenever you&apos;re ready.</p>
+              </div>
+              <span className="text-xs font-medium text-gray-500">{remainingSetupSteps} steps left</span>
+            </div>
+            <div className="grid gap-2 sm:grid-cols-3">
+              {setupSteps.map((step, index) => (
+                <Link
+                  key={step.title}
+                  href={step.href}
+                  className={`flex items-center gap-2.5 rounded-lg border px-3 py-2.5 transition-colors ${
+                    step.done
+                      ? 'border-[#2D6A4F]/15 bg-[#D8F3DC]/35'
+                      : 'border-slate-900/10 bg-white hover:border-[#2D6A4F]/35 hover:bg-[#F6FAF6]'
+                  }`}
+                >
+                  <span className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-xs font-semibold ${
+                    step.done ? 'bg-[#2D6A4F] text-white' : 'bg-[#F4F6F4] text-gray-500'
+                  }`}>
+                    {step.done ? <Check size={14} /> : index + 1}
+                  </span>
+                  <span className={`text-sm ${step.done ? 'text-[#2D6A4F]' : 'text-gray-700'}`}>{step.title}</span>
+                  {!step.done && <ArrowUpRight size={14} className="ml-auto shrink-0 text-[#2D6A4F]" />}
+                </Link>
+              ))}
+            </div>
+          </CardContent>
+        </Card>
+      )}
 
       {/* KPI Cards - With trend percentages */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        <Card className="shadow-sm border-0 bg-white hover:shadow-md transition-shadow">
-          <CardContent className="pt-4 pb-4">
+        <Card className="p-0 border border-slate-900/10 bg-[#FAFBF9] shadow-none transition-colors hover:border-slate-900/15">
+          <CardContent className="px-4 py-3">
             <div className="flex items-center justify-between mb-1">
-              <p className="text-sm font-medium text-gray-500">Total Income</p>
+              <p className="text-sm font-medium text-gray-500">Income · This month</p>
               <div className="w-8 h-8 rounded-full bg-green-100 flex items-center justify-center">
                 <TrendingUp size={16} className="text-green-600" />
               </div>
             </div>
-            <p className="text-2xl font-bold text-green-600">{formatZAR(income, currentFarm?.currency)}</p>
+            <p className="text-2xl font-bold tabular-nums tracking-tight text-[#2D6A4F]">{formatZAR(income, currentFarm?.currency)}</p>
             <p className="text-xs text-gray-400 mt-1">
               {income === 0 && prevIncome === 0
-                ? 'No income history yet'
+                ? <Link href="/finances/income" className="text-[#2D6A4F] hover:underline">Log this month&apos;s first sale</Link>
                 : prevIncome === 0
                   ? 'Income recorded this month'
                   : `This month ${incomeGrowth >= 0 ? '↑' : '↓'} ${Math.abs(incomeGrowth).toFixed(1)}% vs last month`}
@@ -510,18 +564,18 @@ export default function DashboardPage() {
           </CardContent>
         </Card>
 
-        <Card className="shadow-sm border-0 bg-white hover:shadow-md transition-shadow">
-          <CardContent className="pt-4 pb-4">
+        <Card className="p-0 border border-slate-900/10 bg-[#FAFBF9] shadow-none transition-colors hover:border-slate-900/15">
+          <CardContent className="px-4 py-3">
             <div className="flex items-center justify-between mb-1">
-              <p className="text-sm font-medium text-gray-500">Total Expenses</p>
+              <p className="text-sm font-medium text-gray-500">Expenses · This month</p>
               <div className="w-8 h-8 rounded-full bg-red-100 flex items-center justify-center">
                 <TrendingDown size={16} className="text-red-500" />
               </div>
             </div>
-            <p className="text-2xl font-bold text-red-500">{formatZAR(expenses, currentFarm?.currency)}</p>
+            <p className="text-2xl font-bold tabular-nums tracking-tight text-red-600">{formatZAR(expenses, currentFarm?.currency)}</p>
             <p className="text-xs text-gray-400 mt-1">
               {expenses === 0 && prevExpenses === 0
-                ? 'No expense history yet'
+                ? <Link href="/finances/expenses" className="text-[#2D6A4F] hover:underline">Add inputs, fuel, or labour</Link>
                 : prevExpenses === 0
                   ? 'Expenses recorded this month'
                   : `This month ${expenseGrowth >= 0 ? '↑' : '↓'} ${Math.abs(expenseGrowth).toFixed(1)}% vs last month`}
@@ -529,20 +583,20 @@ export default function DashboardPage() {
           </CardContent>
         </Card>
 
-        <Card className={`shadow-sm border-0 bg-white hover:shadow-md transition-shadow`}>
-          <CardContent className="pt-4 pb-4">
+        <Card className="p-0 border border-slate-900/10 bg-[#FAFBF9] shadow-none transition-colors hover:border-slate-900/15">
+          <CardContent className="px-4 py-3">
             <div className="flex items-center justify-between mb-1">
                 <p className="text-sm font-medium text-gray-500">{net === 0 ? 'Net Result' : `Net ${isProfit ? 'Profit' : 'Loss'}`}</p>
               <div className={`w-8 h-8 rounded-full ${isProfit ? 'bg-[#D8F3DC]' : 'bg-red-100'} flex items-center justify-center`}>
                 <DollarSign size={16} className={isProfit ? 'text-[#2D6A4F]' : 'text-red-500'} />
               </div>
             </div>
-            <p className={`text-2xl font-bold ${isProfit ? 'text-[#2D6A4F]' : 'text-red-500'}`}>
+            <p className={`text-2xl font-bold tabular-nums tracking-tight ${isProfit ? 'text-[#2D6A4F]' : 'text-red-600'}`}>
                 {net > 0 ? '+' : net < 0 ? '-' : ''}{formatZAR(Math.abs(net), currentFarm?.currency)}
             </p>
             <p className="text-xs text-gray-400 mt-1">
               {net === 0 && prevNet === 0
-                ? 'No financial history yet'
+                ? <Link href="/finances" className="text-[#2D6A4F] hover:underline">Track income and costs to see your margin</Link>
                 : prevNet === 0
                   ? 'First net result this month'
                   : `This month ${netGrowth >= 0 ? '↑' : '↓'} ${Math.abs(netGrowth).toFixed(1)}% vs last month`}
@@ -550,23 +604,23 @@ export default function DashboardPage() {
           </CardContent>
         </Card>
 
-        <Card className="shadow-sm border-0 bg-white hover:shadow-md transition-shadow">
-          <CardContent className="pt-4 pb-4">
+        <Card className="p-0 border border-slate-900/10 bg-[#FAFBF9] shadow-none transition-colors hover:border-slate-900/15">
+          <CardContent className="px-4 py-3">
             <div className="flex items-center justify-between mb-1">
               <p className="text-sm font-medium text-gray-500">Active Crops</p>
-              <div className="w-8 h-8 rounded-full bg-blue-100 flex items-center justify-center">
-                <Leaf size={16} className="text-blue-600" />
+              <div className="w-8 h-8 rounded-full bg-[#D8F3DC] flex items-center justify-center">
+                <Leaf size={16} className="text-[#2D6A4F]" />
               </div>
             </div>
-            <p className="text-2xl font-bold text-blue-600">{activeCrops}</p>
-            <p className="text-xs text-gray-400 mt-1">In the ground</p>
+            <p className="text-2xl font-bold tabular-nums tracking-tight text-[#2D6A4F]">{activeCrops}</p>
+            <p className="text-xs text-gray-400 mt-1">{activeCrops === 1 ? '1 crop growing' : `${activeCrops} crops growing`}</p>
           </CardContent>
         </Card>
       </div>
 
       {/* Open Tasks Card */}
-      <Card className="shadow-sm border-0 bg-white hover:shadow-md transition-shadow">
-        <CardContent className="pt-4 pb-4">
+      <Card className="p-0 border border-slate-900/10 bg-[#FAFBF9] shadow-none">
+        <CardContent className="px-4 py-3">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="flex items-center gap-3">
               <div className="w-10 h-10 rounded-full bg-orange-100 flex items-center justify-center">
@@ -578,8 +632,14 @@ export default function DashboardPage() {
               </div>
             </div>
             <div className="flex flex-wrap items-center gap-2">
-              <span className="text-xs text-gray-400">{openTasks} tasks pending</span>
+              <span className="text-xs text-gray-400">{openTasks} {openTasks === 1 ? 'task' : 'tasks'} pending</span>
               <Link href="/tasks" className="text-sm text-[#2D6A4F] hover:underline">View all →</Link>
+              <Link
+                href="/tasks"
+                className="inline-flex items-center gap-1 rounded-lg bg-[#2D6A4F] px-3 py-2 text-sm font-medium text-white transition-colors hover:bg-[#1B4332]"
+              >
+                <Plus size={15} /> New task
+              </Link>
             </div>
           </div>
         </CardContent>
@@ -587,10 +647,10 @@ export default function DashboardPage() {
 
       {/* Weather Card */}
 {weather ? (
-  <Card className="shadow-sm bg-gradient-to-r from-[#1B4332] to-[#2D6A4F] text-white overflow-hidden relative">
+  <Card className="p-0 border border-[#2D6A4F]/25 bg-gradient-to-r from-[#1B4332] to-[#2D6A4F] text-white overflow-hidden relative shadow-none">
     <div className="absolute -top-20 -right-20 w-64 h-64 rounded-full bg-white/5"></div>
     <div className="absolute -bottom-20 -left-20 w-64 h-64 rounded-full bg-white/5"></div>
-    <CardContent className="py-4 relative z-10">
+    <CardContent className="px-4 py-4 relative z-10">
       <div className="flex flex-col md:flex-row items-center justify-between gap-4">
         <div className="flex items-center gap-4">
           <div>
@@ -630,19 +690,20 @@ export default function DashboardPage() {
     </CardContent>
   </Card>
 ) : (
-  /* Fallback weather card while loading */
-  <Card className="shadow-sm bg-gradient-to-r from-[#1B4332] to-[#2D6A4F] text-white overflow-hidden relative opacity-70">
-    <CardContent className="py-4">
-      <div className="flex items-center justify-center gap-4">
-        <div className="animate-pulse flex items-center gap-4">
-          <div className="w-16 h-16 bg-white/10 rounded-full"></div>
-          <div className="space-y-2">
-            <div className="h-8 w-24 bg-white/10 rounded"></div>
-            <div className="h-4 w-32 bg-white/10 rounded"></div>
-          </div>
+  <Card className="p-0 border border-slate-900/10 bg-[#FAFBF9] shadow-none">
+    <CardContent className="flex flex-wrap items-center justify-between gap-3 px-4 py-3">
+      <div className="flex items-center gap-3">
+        <div className="flex h-9 w-9 items-center justify-center rounded-full bg-[#D8F3DC] text-[#2D6A4F]">
+          <Cloud size={18} />
         </div>
-        <div className="text-sm text-[#D8F3DC]/60">Loading weather...</div>
+        <div>
+          <p className="text-sm font-semibold text-[#1B4332]">Local weather</p>
+          <p className="text-xs text-gray-500">Forecasts and field advice are ready in the Weather section.</p>
+        </div>
       </div>
+      <Link href="/weather" className="inline-flex items-center gap-1 text-sm font-medium text-[#2D6A4F] hover:underline">
+        Open weather <ArrowUpRight size={14} />
+      </Link>
     </CardContent>
   </Card>
 )}
@@ -650,14 +711,14 @@ export default function DashboardPage() {
       {/* Charts Row */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
         {/* Income vs Expenses Chart */}
-        <Card className="shadow-sm border-0 bg-white hover:shadow-md transition-shadow">
-          <CardHeader className="pb-2">
+        <Card className="p-0 border border-slate-900/10 bg-[#FAFBF9] shadow-none transition-colors hover:border-slate-900/15">
+          <CardHeader className="px-5 pt-5 pb-2">
             <CardTitle className="text-sm font-semibold text-gray-700 flex items-center gap-2">
               <Activity size={16} className="text-[#2D6A4F]" />
               Income vs Expenses
             </CardTitle>
           </CardHeader>
-          <CardContent>
+          <CardContent className="px-5 pb-5">
             {monthlyData.some((day) => day.income > 0 || day.expenses > 0) ? (
               <ResponsiveContainer width="100%" height={240}>
                 <BarChart data={monthlyData}>
@@ -681,17 +742,20 @@ export default function DashboardPage() {
         </Card>
 
         {/* Expenses Breakdown Pie Chart */}
-        <Card className="shadow-sm border-0 bg-white hover:shadow-md transition-shadow">
-          <CardHeader className="pb-2">
+        <Card className="p-0 border border-slate-900/10 bg-[#FAFBF9] shadow-none transition-colors hover:border-slate-900/15">
+          <CardHeader className="px-5 pt-5 pb-2">
             <CardTitle className="text-sm font-semibold text-gray-700 flex items-center gap-2">
               <PiggyBank size={16} className="text-red-500" />
               Expense Breakdown
             </CardTitle>
           </CardHeader>
-          <CardContent>
+          <CardContent className="px-5 pb-5">
             {expensesByCategory.length === 0 ? (
               <div className="flex items-center justify-center h-[240px] text-gray-400 text-sm">
-                No expenses recorded yet
+                <div className="text-center">
+                  <p className="text-gray-600">Add your first input, fuel, or labour expense.</p>
+                  <Link href="/finances/expenses" className="mt-2 inline-flex text-[#2D6A4F] hover:underline">Add expense →</Link>
+                </div>
               </div>
             ) : (
               <div className="flex flex-col md:flex-row items-center justify-center gap-6">
@@ -740,18 +804,18 @@ export default function DashboardPage() {
       </div>
 
       {/* Recent Transactions */}
-      <Card className="shadow-sm border-0 bg-white hover:shadow-md transition-shadow">
-        <CardHeader className="pb-2">
+      <Card className="p-0 border border-slate-900/10 bg-[#FAFBF9] shadow-none transition-colors hover:border-slate-900/15">
+        <CardHeader className="px-5 pt-5 pb-2">
           <CardTitle className="text-sm font-semibold text-gray-700 flex items-center gap-2">
             <DollarSign size={16} className="text-[#2D6A4F]" />
             Recent Transactions
           </CardTitle>
         </CardHeader>
-        <CardContent>
+        <CardContent className="px-5 pb-5">
           {recentTransactions.length === 0 ? (
             <div className="flex flex-col items-center justify-center py-8 text-gray-400">
-              <p className="text-sm font-medium text-gray-600">No transactions yet</p>
-              <p className="text-xs text-gray-400 mt-1">Add your first transaction</p>
+              <p className="text-sm font-medium text-gray-600">Start with a sale or operating cost</p>
+              <Link href="/finances" className="mt-1 text-xs text-[#2D6A4F] hover:underline">Record a transaction →</Link>
             </div>
           ) : (
             <div className="space-y-3">
@@ -790,8 +854,8 @@ export default function DashboardPage() {
       {/* Two Column: Tasks and Journal */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
         {/* Today's Tasks */}
-        <Card className="shadow-sm border-0 bg-white hover:shadow-md transition-shadow">
-          <CardHeader className="pb-2">
+        <Card className="p-0 border border-slate-900/10 bg-[#FAFBF9] shadow-none transition-colors hover:border-slate-900/15">
+          <CardHeader className="px-5 pt-5 pb-2">
             <div className="flex items-center justify-between">
               <CardTitle className="text-sm font-semibold text-gray-700 flex items-center gap-2">
                 <CheckSquare size={16} className="text-orange-500" />
@@ -800,7 +864,7 @@ export default function DashboardPage() {
               <span className="text-xs text-gray-400">{openTasks} open</span>
             </div>
           </CardHeader>
-          <CardContent>
+          <CardContent className="px-5 pb-5">
             {tasks.length === 0 ? (
               <div className="flex flex-col items-center justify-center py-8 text-gray-400">
                 <div className="w-12 h-12 rounded-full bg-gray-100 flex items-center justify-center mb-2">
@@ -843,14 +907,14 @@ export default function DashboardPage() {
         </Card>
 
         {/* Recent Journal Entries */}
-        <Card className="shadow-sm border-0 bg-white hover:shadow-md transition-shadow">
-          <CardHeader className="pb-2">
+        <Card className="p-0 border border-slate-900/10 bg-[#FAFBF9] shadow-none transition-colors hover:border-slate-900/15">
+          <CardHeader className="px-5 pt-5 pb-2">
             <CardTitle className="text-sm font-semibold text-gray-700 flex items-center gap-2">
               <BookOpen size={16} className="text-purple-500" />
               Recent Journal Entries
             </CardTitle>
           </CardHeader>
-          <CardContent>
+          <CardContent className="px-5 pb-5">
             {entries.length === 0 ? (
               <div className="flex flex-col items-center justify-center py-8 text-gray-400">
                 <div className="w-12 h-12 rounded-full bg-gray-100 flex items-center justify-center mb-2">
