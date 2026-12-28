@@ -230,13 +230,23 @@ export function FarmProvider({ children }: { children: ReactNode }) {
       const data = result.farm
 
       if (data) {
-        const activeFarm = { ...data, is_active: true }
+        const becomesCurrent = !currentFarm && farms.length === 0 && data.is_active
+        const newFarm = { ...data, is_active: becomesCurrent }
         setFarms(prev => [
-          ...prev.map(farm => ({ ...farm, is_active: false })),
-          activeFarm,
+          ...prev.map(farm => ({
+            ...farm,
+            is_active: becomesCurrent
+              ? false
+              : currentFarm
+                ? farm.id === currentFarm.id
+                : farm.is_active,
+          })),
+          newFarm,
         ])
-        setCurrentFarm(activeFarm)
-        localStorage.setItem('currentFarmId', data.id)
+        if (becomesCurrent) {
+          setCurrentFarm(newFarm)
+          localStorage.setItem('currentFarmId', data.id)
+        }
         return data
       }
       
@@ -244,9 +254,9 @@ export function FarmProvider({ children }: { children: ReactNode }) {
     } catch (err) {
       console.error('Error adding farm:', err)
       setError(err instanceof Error ? err.message : 'Failed to add farm')
-      return null
+      throw err
     }
-  }, [supabase])
+  }, [currentFarm, farms, supabase])
 
   // ===== UPDATE FARM =====
   const updateFarm = useCallback(async (farmId: string, farmData: Partial<Farm>) => {

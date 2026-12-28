@@ -71,7 +71,7 @@ export default function SettingsPage() {
   const [authChecked, setAuthChecked] = useState(false)
   const supabase = createClient()
   // ===== FARM CONTEXT =====
-  const { currentFarm, farms, switchFarm, deleteFarm, refreshFarms, loading: farmLoading } = useFarm()
+  const { currentFarm, farms, switchFarm, addFarm, updateFarm, deleteFarm, refreshFarms, loading: farmLoading } = useFarm()
 
   // ===== PLAN RESTRICTIONS =====
   const { plan, hasFeature, loading: planLoading } = usePlanRestrictions()
@@ -85,6 +85,11 @@ export default function SettingsPage() {
   const [farmType, setFarmType] = useState('')
   const [totalHectares, setTotalHectares] = useState('')
   const [currency, setCurrency] = useState('ZAR')
+  const [newFarmName, setNewFarmName] = useState('')
+  const [newFarmProvince, setNewFarmProvince] = useState('')
+  const [newFarmType, setNewFarmType] = useState('')
+  const [newFarmHectares, setNewFarmHectares] = useState('')
+  const [newFarmCurrency, setNewFarmCurrency] = useState('ZAR')
   const [language, setLanguage] = useState('en')
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -189,17 +194,26 @@ export default function SettingsPage() {
         return
       }
 
+      const normalizedName = fullName.trim()
+      const normalizedEmail = email.trim()
+      if (!normalizedName) {
+        throw new Error('Please enter your full name')
+      }
+      if (!normalizedEmail) {
+        throw new Error('Please enter your email address')
+      }
+
       let emailConfirmationPending = false
-      if (email !== user.email) {
+      if (normalizedEmail !== user.email) {
         const { error: emailError } = await supabase.auth.updateUser({
-          email: email
+          email: normalizedEmail
         })
         if (emailError) throw new Error('Failed to update email: ' + emailError.message)
         emailConfirmationPending = true
       }
 
       const { error: metadataError } = await supabase.auth.updateUser({
-        data: { full_name: fullName },
+        data: { full_name: normalizedName },
       })
       if (metadataError) throw new Error('Failed to update account details: ' + metadataError.message)
 
@@ -207,22 +221,22 @@ export default function SettingsPage() {
         .from('profiles')
         .upsert({
           user_id: user.id,
-          full_name: fullName,
-          email: email,
-          phone: phone,
+          full_name: normalizedName,
+          email: normalizedEmail,
+          phone: phone.trim(),
           updated_at: new Date().toISOString(),
         }, { onConflict: 'user_id' })
         .select('full_name, email, phone')
         .single()
 
       if (error) throw new Error('Failed to save profile: ' + error.message)
-      if (!savedProfile || savedProfile.full_name !== fullName) {
+      if (!savedProfile || savedProfile.full_name !== normalizedName) {
         throw new Error('Profile was not updated. Please try again.')
       }
 
-      setFullName(savedProfile.full_name || fullName)
-      setEmail(savedProfile.email || email)
-      setPhone(savedProfile.phone || phone)
+      setFullName(savedProfile.full_name || normalizedName)
+      setEmail(savedProfile.email || normalizedEmail)
+      setPhone(savedProfile.phone || phone.trim())
       setSaveMessage({
         type: 'success',
         text: emailConfirmationPending
@@ -236,7 +250,7 @@ export default function SettingsPage() {
           ...updatedUser,
           user_metadata: {
             ...updatedUser.user_metadata,
-            full_name: fullName,
+            full_name: normalizedName,
           },
         })
       }
@@ -244,7 +258,7 @@ export default function SettingsPage() {
       
       if (typeof window !== 'undefined') {
         window.dispatchEvent(new CustomEvent('profile-updated', {
-          detail: { fullName },
+          detail: { fullName: normalizedName },
         }))
       }
       
@@ -322,77 +336,46 @@ export default function SettingsPage() {
         return
       }
 
+      if (!currentFarm || currentFarm.user_id !== user.id) {
+        throw new Error('Select a farm before editing its details')
+      }
+
       if (!farmName.trim()) {
         setSaveMessage({ type: 'error', text: 'Please enter a farm name' })
         setLoading(false)
         return
       }
 
-      const { data: existing } = await supabase
-        .from('farms')
-        .select('id')
-        .eq('user_id', user.id)
-        .eq('name', farmName)
-        .maybeSingle()
-
-      const existingFarmId = currentFarm && currentFarm.user_id === user.id ? currentFarm.id : existing?.id
-      let error
-      let newlyCreatedFarmId: string | null = null
-      if (existingFarmId) {
-        if (existingFarmId === currentFarm?.id && currency !== (currentFarm.currency || 'ZAR')) {
-          const [incomeResult, expenseResult, budgetResult, recurringResult] = await Promise.all([
-            supabase.from('income').select('id', { count: 'exact', head: true }).eq('farm_id', currentFarm.id),
-            supabase.from('expenses').select('id', { count: 'exact', head: true }).eq('farm_id', currentFarm.id),
-            supabase.from('budgets').select('id', { count: 'exact', head: true }).eq('farm_id', currentFarm.id),
-            supabase.from('recurring_transactions').select('id', { count: 'exact', head: true }).eq('farm_id', currentFarm.id),
-          ])
-
-          if (incomeResult.error || expenseResult.error || budgetResult.error || recurringResult.error) {
-            throw new Error('Could not verify whether this farm has financial records.')
-          }
-          if ([incomeResult, expenseResult, budgetResult, recurringResult].some((result) => (result.count || 0) > 0)) {
-            throw new Error('Currency cannot be changed after financial records have been added to this farm.')
-          }
-        }
-
-        const { error: updateError } = await supabase
-          .from('farms')
-          .update({
-            name: farmName.trim(),
-            currency,
-            farm_type: farmType || null,
-            province: province || null,
-            total_hectares: parseFloat(totalHectares) || 0,
-            updated_at: new Date().toISOString(),
-          })
-          .eq('id', existingFarmId)
-          .eq('user_id', user.id)
-        error = updateError
-      } else {
-        const { data: newFarm, error: insertError } = await supabase
-          .from('farms')
-          .insert([{
-            user_id: user.id,
-            name: farmName,
-            currency,
-            farm_type: farmType || null,
-            province: province || null,
-            total_hectares: parseFloat(totalHectares) || 0,
-            is_active: true,
-          }])
-          .select('id')
-          .single()
-        error = insertError
-        newlyCreatedFarmId = newFarm?.id ?? null
+      const hectares = Number(totalHectares || 0)
+      if (!Number.isFinite(hectares) || hectares < 0) {
+        throw new Error('Total hectares must be a non-negative number')
       }
 
-      if (error) throw new Error('Failed to save farm: ' + error.message)
+      if (currency !== (currentFarm.currency || 'ZAR')) {
+        const [incomeResult, expenseResult, budgetResult, recurringResult] = await Promise.all([
+          supabase.from('income').select('id', { count: 'exact', head: true }).eq('farm_id', currentFarm.id),
+          supabase.from('expenses').select('id', { count: 'exact', head: true }).eq('farm_id', currentFarm.id),
+          supabase.from('budgets').select('id', { count: 'exact', head: true }).eq('farm_id', currentFarm.id),
+          supabase.from('recurring_transactions').select('id', { count: 'exact', head: true }).eq('farm_id', currentFarm.id),
+        ])
+
+        if (incomeResult.error || expenseResult.error || budgetResult.error || recurringResult.error) {
+          throw new Error('Could not verify whether this farm has financial records.')
+        }
+        if ([incomeResult, expenseResult, budgetResult, recurringResult].some((result) => (result.count || 0) > 0)) {
+          throw new Error('Currency cannot be changed after financial records have been added to this farm.')
+        }
+      }
+
+      await updateFarm(currentFarm.id, {
+        name: farmName.trim(),
+        currency,
+        farm_type: farmType || null,
+        province: province || null,
+        total_hectares: hectares,
+      })
 
       setSaveMessage({ type: 'success', text: 'Farm settings saved successfully!' })
-
-      if (newlyCreatedFarmId) {
-        localStorage.setItem('currentFarmId', newlyCreatedFarmId)
-      }
       
       await refreshFarms()
       
@@ -400,6 +383,52 @@ export default function SettingsPage() {
       console.error('Farm save error:', err)
       if (currentFarm) setCurrency(currentFarm.currency || 'ZAR')
       setSaveMessage({ type: 'error', text: err instanceof Error ? err.message : 'Failed to save farm settings' })
+    } finally {
+      setLoading(false)
+      setTimeout(() => setSaveMessage(null), 3000)
+    }
+  }
+
+  async function handleNewFarmSave() {
+    setLoading(true)
+    setSaveMessage(null)
+
+    try {
+      if (!user) {
+        throw new Error('You must be logged in to add a farm')
+      }
+
+      const name = newFarmName.trim()
+      if (!name) {
+        throw new Error('Please enter a farm name')
+      }
+
+      const hectares = Number(newFarmHectares || 0)
+      if (!Number.isFinite(hectares) || hectares < 0) {
+        throw new Error('Total hectares must be a non-negative number')
+      }
+
+      const createdFarm = await addFarm({
+        name,
+        currency: newFarmCurrency,
+        farm_type: newFarmType || null,
+        province: newFarmProvince || null,
+        total_hectares: hectares,
+      })
+      if (!createdFarm) {
+        throw new Error('Farm could not be created. Please try again.')
+      }
+
+      setNewFarmName('')
+      setNewFarmProvince('')
+      setNewFarmType('')
+      setNewFarmHectares('')
+      setNewFarmCurrency('ZAR')
+      setSaveMessage({ type: 'success', text: `${name} was added. Your current farm remains selected.` })
+      await refreshFarms()
+    } catch (err) {
+      console.error('New farm creation error:', err)
+      setSaveMessage({ type: 'error', text: err instanceof Error ? err.message : 'Failed to add farm' })
     } finally {
       setLoading(false)
       setTimeout(() => setSaveMessage(null), 3000)
@@ -784,6 +813,112 @@ export default function SettingsPage() {
                   ))}
                 </div>
               </div>
+            </CardContent>
+          </Card>
+
+          <Card className="mt-4 shadow-sm border-0 bg-white/80 backdrop-blur-sm">
+            <CardHeader className="border-b border-gray-100">
+              <CardTitle className="text-base font-semibold text-gray-700 flex items-center gap-2">
+                <Plus size={16} className="text-[#2D6A4F]" />
+                Add a new farm
+              </CardTitle>
+              <p className="text-sm text-gray-500">
+                Create a separate farm without changing the farm you are currently using.
+              </p>
+            </CardHeader>
+            <CardContent className="space-y-4 pt-4">
+              <div className="space-y-2">
+                <Label className="text-sm font-medium text-gray-600">
+                  Farm Name <span className="text-red-500">*</span>
+                </Label>
+                <Input
+                  placeholder="e.g. Shammah Family Farm"
+                  value={newFarmName}
+                  onChange={(e) => setNewFarmName(e.target.value)}
+                  className="border-gray-200 focus:border-[#2D6A4F] focus:ring-[#2D6A4F]"
+                />
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div className="space-y-2">
+                  <Label className="text-sm font-medium text-gray-600">Province</Label>
+                  <Select value={newFarmProvince} onValueChange={(val) => setNewFarmProvince(val || '')}>
+                    <SelectTrigger className="border-gray-200">
+                      <SelectValue>{PROVINCE_LABELS[newFarmProvince] || 'Select province...'}</SelectValue>
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="gauteng">Gauteng</SelectItem>
+                      <SelectItem value="limpopo">Limpopo</SelectItem>
+                      <SelectItem value="mpumalanga">Mpumalanga</SelectItem>
+                      <SelectItem value="north_west">North West</SelectItem>
+                      <SelectItem value="free_state">Free State</SelectItem>
+                      <SelectItem value="kwazulu_natal">KwaZulu-Natal</SelectItem>
+                      <SelectItem value="eastern_cape">Eastern Cape</SelectItem>
+                      <SelectItem value="western_cape">Western Cape</SelectItem>
+                      <SelectItem value="northern_cape">Northern Cape</SelectItem>
+                      <SelectItem value="other">Other Country</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </div>
+                <div className="space-y-2">
+                  <Label className="text-sm font-medium text-gray-600">Farm Type</Label>
+                  <Select value={newFarmType} onValueChange={(val) => setNewFarmType(val || '')}>
+                    <SelectTrigger className="border-gray-200">
+                      <SelectValue>{FARM_TYPE_LABELS[newFarmType] || 'Select type...'}</SelectValue>
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="crop">Crop Farming</SelectItem>
+                      <SelectItem value="livestock">Livestock</SelectItem>
+                      <SelectItem value="mixed">Mixed Farming</SelectItem>
+                      <SelectItem value="horticulture">Horticulture</SelectItem>
+                      <SelectItem value="aquaculture">Aquaculture</SelectItem>
+                      <SelectItem value="poultry">Poultry</SelectItem>
+                      <SelectItem value="dairy">Dairy</SelectItem>
+                      <SelectItem value="vineyard">Vineyard</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </div>
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div className="space-y-2">
+                  <Label className="text-sm font-medium text-gray-600">Total Farm Size (hectares)</Label>
+                  <Input
+                    type="number"
+                    min="0"
+                    step="any"
+                    placeholder="e.g. 50"
+                    value={newFarmHectares}
+                    onChange={(e) => setNewFarmHectares(e.target.value)}
+                    className="border-gray-200 focus:border-[#2D6A4F] focus:ring-[#2D6A4F]"
+                  />
+                </div>
+                <div className="space-y-2">
+                  <Label className="text-sm font-medium text-gray-600">Farm Currency</Label>
+                  <Select value={newFarmCurrency} onValueChange={(val) => setNewFarmCurrency(val || 'ZAR')}>
+                    <SelectTrigger className="border-gray-200">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="ZAR">ZAR — South African Rand</SelectItem>
+                      <SelectItem value="USD">USD — US Dollar</SelectItem>
+                      <SelectItem value="KES">KES — Kenyan Shilling</SelectItem>
+                      <SelectItem value="NGN">NGN — Nigerian Naira</SelectItem>
+                      <SelectItem value="ZWL">ZWL — Zimbabwean Dollar</SelectItem>
+                      <SelectItem value="BWP">BWP — Botswana Pula</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </div>
+              </div>
+              <Button
+                className="bg-[#2D6A4F] hover:bg-[#1B4332] text-white shadow-sm"
+                onClick={handleNewFarmSave}
+                disabled={loading}
+              >
+                {loading ? (
+                  <><RefreshCw size={15} className="mr-2 animate-spin" /> Adding farm...</>
+                ) : (
+                  <><Plus size={15} className="mr-2" /> Add Farm</>
+                )}
+              </Button>
             </CardContent>
           </Card>
         </TabsContent>

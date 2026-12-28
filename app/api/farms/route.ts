@@ -111,11 +111,12 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: error.message }, { status: 500 })
     }
 
-    // Set as active farm
-    await supabase
-      .from('profiles')
-      .update({ active_farm_id: farm.id })
-      .eq('user_id', user.id)
+    if ((count || 0) === 0) {
+      await supabase
+        .from('profiles')
+        .update({ active_farm_id: farm.id })
+        .eq('user_id', user.id)
+    }
 
     return NextResponse.json({ 
       success: true, 

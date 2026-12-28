@@ -29,9 +29,9 @@ export async function GET(request: NextRequest) {
   // ===== VALIDATE API KEY =====
   const apiKey = process.env.OPENWEATHER_API_KEY
   if (!apiKey) {
-    console.error('❌ OpenWeather API key is missing!')
+    console.error('OPENWEATHER_API_KEY is not configured on the server.')
     return NextResponse.json(
-      { error: 'Weather service is not configured' },
+      { error: 'Weather service is not configured. Set OPENWEATHER_API_KEY on the server.' },
       { status: 500 }
     )
   }
