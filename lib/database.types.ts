@@ -1560,6 +1560,15 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      delete_inventory_movement: {
+        Args: {
+          p_farm_id: string
+          p_item_id: string
+          p_movement_id: string
+          p_user_id: string
+        }
+        Returns: Json
+      }
       update_inventory_with_movement: {
         Args: {
           p_farm_id: string

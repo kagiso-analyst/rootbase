@@ -1,0 +1,4 @@
+ALTER TABLE public.expenses
+  ADD COLUMN IF NOT EXISTS currency text NOT NULL DEFAULT 'ZAR';
+
+NOTIFY pgrst, 'reload schema';

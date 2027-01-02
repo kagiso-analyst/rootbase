@@ -227,38 +227,19 @@ export default function InventoryDetailPage() {
     if (!currentFarm || !user) return
 
     try {
-      const movement = movements.find(m => m.id === id)
-      if (!movement) return
-
-      const quantityNum = movement.type === 'in' ? -movement.quantity : movement.quantity
-      const newQuantity = (item?.current_quantity || 0) + quantityNum
-
-      const { error: deleteError } = await supabase
-        .from('stock_movements')
-        .delete()
-        .eq('id', id)
-        .eq('user_id', user.id)
-        .eq('farm_id', currentFarm.id)
+      const { error: deleteError } = await supabase.rpc('delete_inventory_movement', {
+        p_movement_id: id,
+        p_item_id: itemId,
+        p_farm_id: currentFarm.id,
+        p_user_id: user.id,
+      })
 
       if (deleteError) throw deleteError
-
-      // Update inventory quantity
-      const { error: updateError } = await supabase
-        .from('inventory_items')
-        .update({ 
-          current_quantity: newQuantity,
-          updated_at: new Date().toISOString()
-        })
-        .eq('id', itemId)
-        .eq('user_id', user.id)
-        .eq('farm_id', currentFarm.id)
-
-      if (updateError) throw updateError
 
       await fetchData()
     } catch (err) {
       console.error('Delete error:', err)
-      setError('Failed to delete movement')
+      setError(err instanceof Error ? err.message : 'Failed to delete movement')
     }
   }
 
